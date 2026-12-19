@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.egg-info/
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# Web
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Personal study notes
+notes/
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
