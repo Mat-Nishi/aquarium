@@ -1,5 +1,3 @@
-"""Feed-forward neural network that steers a fish."""
-
 from dataclasses import dataclass
 
 import numpy as np
@@ -7,8 +5,6 @@ import numpy as np
 
 @dataclass(frozen=True)
 class BrainShape:
-    """Layer sizes of a network with one hidden layer."""
-
     inputs: int
     hidden: int
     outputs: int
@@ -21,11 +17,6 @@ class BrainShape:
 
 
 def forward(shape: BrainShape, genomes: np.ndarray, inputs: np.ndarray) -> np.ndarray:
-    """Run each brain on its own inputs.
-
-    Shapes: genomes (..., genome_size), inputs (..., inputs) -> (..., outputs).
-    Genome layout: hidden weights, hidden biases, output weights, output biases.
-    """
     if genomes.shape[-1] != shape.genome_size:
         raise ValueError(f"expected {shape.genome_size} genes, got {genomes.shape[-1]}")
     if inputs.shape[-1] != shape.inputs:
