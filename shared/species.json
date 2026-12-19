@@ -1,0 +1,8 @@
+{
+  "minnow": {
+    "radius": 8,
+    "max_speed": 160,
+    "turn_rate": 4,
+    "drag": 2
+  }
+}
