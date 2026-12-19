@@ -21,7 +21,7 @@ viewer that runs the simulation live. Both sides read the same constants from
 
 ## Roadmap
 
-- [ ] Neural network written from scratch in NumPy
+- [x] Neural network written from scratch in NumPy
 - [ ] Tank physics and fish senses
 - [ ] Minnows that evolve to find food
 - [ ] Live browser demo
