@@ -30,6 +30,8 @@ class Species:
     drag: float
     resting_cost: float
     swimming_cost: float
+    vision_angle: float
+    vision_range: float
 
 
 def load_world_config(path: Path = SHARED_DIR / "world.json") -> WorldConfig:

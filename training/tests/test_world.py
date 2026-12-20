@@ -22,7 +22,14 @@ WORLD = WorldConfig(
     food=FoodConfig(count=2, radius=3, energy=0.25, sink_speed=20, lifetime=30),
 )
 SPECIES = Species(
-    radius=10, max_speed=100, turn_rate=4, drag=2, resting_cost=0.02, swimming_cost=0.04
+    radius=10,
+    max_speed=100,
+    turn_rate=4,
+    drag=2,
+    resting_cost=0.02,
+    swimming_cost=0.04,
+    vision_angle=5,
+    vision_range=200,
 )
 
 
