@@ -6,10 +6,39 @@ SHARED_DIR = Path(__file__).resolve().parents[3] / "shared"
 
 
 @dataclass(frozen=True)
+class FoodConfig:
+    count: int
+    radius: float
+    energy: float
+    sink_speed: float
+    lifetime: float
+
+
+@dataclass(frozen=True)
 class WorldConfig:
     width: float
     height: float
+    time_step: float
+    food: FoodConfig
+
+
+@dataclass(frozen=True)
+class Species:
+    radius: float
+    max_speed: float
+    turn_rate: float
+    drag: float
+    resting_cost: float
+    swimming_cost: float
+    vision_angle: float
+    vision_range: float
 
 
 def load_world_config(path: Path = SHARED_DIR / "world.json") -> WorldConfig:
-    return WorldConfig(**json.loads(path.read_text(encoding="utf-8")))
+    values = json.loads(path.read_text(encoding="utf-8"))
+    return WorldConfig(**{**values, "food": FoodConfig(**values["food"])})
+
+
+def load_species(path: Path = SHARED_DIR / "species.json") -> dict[str, Species]:
+    entries = json.loads(path.read_text(encoding="utf-8"))
+    return {name: Species(**values) for name, values in entries.items()}

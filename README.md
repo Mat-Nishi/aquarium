@@ -18,11 +18,12 @@ viewer that runs the simulation live. Both sides read the same constants from
 | `shared/` | Constants used by both the trainer and the viewer |
 | `training/` | Python simulation and evolution |
 | `web/` | TypeScript viewer |
+| `docs/` | [Experiment results](docs/experiments.md) |
 
 ## Roadmap
 
-- [ ] Neural network written from scratch in NumPy
-- [ ] Tank physics and fish senses
+- [x] Neural network written from scratch in NumPy
+- [x] Tank physics and fish senses
 - [ ] Minnows that evolve to find food
 - [ ] Live browser demo
 - [ ] Predators and bottom feeders that evolve together
