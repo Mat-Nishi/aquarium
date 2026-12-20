@@ -3,13 +3,13 @@ import pytest
 
 from aquarium.config import FoodConfig, Species, WorldConfig
 from aquarium.sensors import INPUT_COUNT, feel_walls, look, sense
-from aquarium.world import Fish, random_fish, random_food
+from aquarium.world import Fish, Food, random_fish, random_food
 
 WORLD = WorldConfig(
     width=1000,
     height=500,
     time_step=0.05,
-    food=FoodConfig(count=8, radius=3, energy=0.25, sink_speed=20, lifetime=30),
+    food=FoodConfig(count=8, radius=3, energy=0.25, sink_speed=20, lifetime=30, regrow_time=5),
 )
 SPECIES = Species(
     radius=10,
@@ -80,6 +80,17 @@ def test_fish_see_living_kin_but_not_themselves():
 
     np.testing.assert_allclose(kin[0], [0, 0, 0.75, 0, 0])
     np.testing.assert_allclose(kin[1], np.zeros(5))
+
+
+def test_regrowing_food_is_invisible():
+    fish = make_school([[500, 250]], [0])
+    position = np.array([[550.0, 250.0]])
+
+    ready = sense(fish, Food(position, np.array([0.0])), SPECIES, WORLD)
+    regrowing = sense(fish, Food(position, np.array([-1.0])), SPECIES, WORLD)
+
+    assert ready[0, 2] == pytest.approx(0.75)
+    assert not regrowing[0, :5].any()
 
 
 def test_batched_senses_match_single_tanks_and_stay_in_range():

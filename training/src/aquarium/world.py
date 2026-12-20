@@ -22,6 +22,10 @@ class Food:
     position: np.ndarray
     age: np.ndarray
 
+    @property
+    def available(self) -> np.ndarray:
+        return self.age >= 0
+
 
 def random_fish(
     size: tuple[int, ...], species: Species, world: WorldConfig, rng: np.random.Generator
@@ -36,9 +40,9 @@ def random_fish(
 
 
 def random_food(size: tuple[int, ...], world: WorldConfig, rng: np.random.Generator) -> Food:
-    age = rng.uniform(0, world.food.lifetime, size=(*size, world.food.count))
+    age = rng.uniform(-world.food.regrow_time, world.food.lifetime, size=(*size, world.food.count))
     x = random_spawn_x(size, world, rng)
-    y = np.minimum(age * world.food.sink_speed, world.height - world.food.radius)
+    y = np.clip(age * world.food.sink_speed, 0, world.height - world.food.radius)
     return Food(np.stack([x, y], axis=-1), age)
 
 
@@ -60,7 +64,7 @@ def step(
     fish = burn_energy(swim(fish, actions, species, world), species, world)
     food = sink(food, world)
     fish, eaten, meals = eat(fish, food, species, world)
-    food = respawn(food, eaten | (food.age >= world.food.lifetime), spawn_x)
+    food = regrow(food, eaten | (food.age >= world.food.lifetime), spawn_x, world)
     return fish, food, meals
 
 
@@ -93,7 +97,8 @@ def burn_energy(fish: Fish, species: Species, world: WorldConfig) -> Fish:
 
 def sink(food: Food, world: WorldConfig) -> Food:
     x, y = food.position[..., 0], food.position[..., 1]
-    y = np.minimum(y + world.food.sink_speed * world.time_step, world.height - world.food.radius)
+    sunk = np.minimum(y + world.food.sink_speed * world.time_step, world.height - world.food.radius)
+    y = np.where(food.available, sunk, y)
     return Food(np.stack([x, y], axis=-1), food.age + world.time_step)
 
 
@@ -102,7 +107,8 @@ def eat(
 ) -> tuple[Fish, np.ndarray, np.ndarray]:
     offsets = fish.position[..., :, None, :] - food.position[..., None, :, :]
     distance = np.sqrt((offsets**2).sum(axis=-1))
-    distance = np.where(fish.alive[..., None], distance, np.inf)
+    possible = fish.alive[..., :, None] & food.available[..., None, :]
+    distance = np.where(possible, distance, np.inf)
 
     fish_index = np.arange(distance.shape[-2])[:, None]
     nearest = fish_index == distance.argmin(axis=-2, keepdims=True)
@@ -113,9 +119,9 @@ def eat(
     return replace(fish, energy=energy), caught.any(axis=-2), meals
 
 
-def respawn(food: Food, gone: np.ndarray, spawn_x: np.ndarray) -> Food:
+def regrow(food: Food, gone: np.ndarray, spawn_x: np.ndarray, world: WorldConfig) -> Food:
     surface = np.stack([spawn_x, np.zeros_like(spawn_x)], axis=-1)
     return Food(
         position=np.where(gone[..., None], surface, food.position),
-        age=np.where(gone, 0.0, food.age),
+        age=np.where(gone, -world.food.regrow_time, food.age),
     )

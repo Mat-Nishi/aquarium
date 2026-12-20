@@ -31,3 +31,25 @@ Splitting 200 tanks of 1,500 steps across processes scales almost linearly:
 8 minutes of simulation, so no further optimisation is needed yet.
 
 Reproduce the first table with `python scripts/benchmark.py` in `training/`.
+
+## A food loophole found by evolution
+
+**What happened:** the first evolved minnows averaged a fitness of 36, although a
+fish needs only about 18 meals to sprint for a whole trial.
+
+**Cause:** eaten food reappeared at the surface immediately, so eating there
+created more food there. Evolved fish took 55% of their meals in the top tenth of
+the tank.
+
+**Fix:** food now takes time to regrow. Average fitness after 30 generations with
+different delays, for one seed:
+
+| Regrowth delay | Random fish | Evolved fish |
+| ---: | ---: | ---: |
+| none | 3.6 | 36.7 |
+| 10 s | 3.1 | 15.7 |
+| 20 s | 2.8 | 8.9 |
+| 40 s | 2.2 | 5.6 |
+
+With 20 seconds or more, fitness nearly stopped improving after 10 generations, so
+the delay is 10 seconds. Fish still favour the surface, where food arrives.
