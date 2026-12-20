@@ -53,3 +53,19 @@ different delays, for one seed:
 
 With 20 seconds or more, fitness nearly stopped improving after 10 generations, so
 the delay is 10 seconds. Fish still favour the surface, where food arrives.
+
+## Mutation size
+
+**Question:** how much should each weight change between parent and child?
+
+Average fitness of 200 minnows after 30 generations, with four trials per fish:
+
+| Mutation size | Seed 1 | Seed 2 |
+| ---: | ---: | ---: |
+| 0.01 | 13.7 | 10.9 |
+| 0.03 | 15.9 | 13.7 |
+| 0.1 | 15.9 | 15.7 |
+| 0.3 | 14.7 | 13.5 |
+
+**Conclusion:** 0.1 did best or tied on both seeds. Two seeds are too few to
+separate it reliably from 0.03, but both clearly beat 0.01.

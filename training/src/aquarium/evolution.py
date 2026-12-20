@@ -13,6 +13,13 @@ class Trials:
     steps: int = 1500
 
 
+@dataclass(frozen=True)
+class Breeding:
+    elites: int = 10
+    tournament_size: int = 5
+    mutation_size: float = 0.1
+
+
 def score(
     population: np.ndarray,
     species: Species,
@@ -31,3 +38,20 @@ def score(
     fitness = np.zeros(count)
     np.add.at(fitness, tanks, outcome.meals + outcome.survival)
     return fitness / trials.repeats
+
+
+def next_generation(
+    population: np.ndarray, fitness: np.ndarray, breeding: Breeding, rng: np.random.Generator
+) -> np.ndarray:
+    elites = population[np.argsort(-fitness)[: breeding.elites]]
+    parents = population[select(fitness, len(population) - breeding.elites, breeding, rng)]
+    children = parents + rng.normal(scale=breeding.mutation_size, size=parents.shape)
+    return np.concatenate([elites, children])
+
+
+def select(
+    fitness: np.ndarray, count: int, breeding: Breeding, rng: np.random.Generator
+) -> np.ndarray:
+    contenders = rng.integers(len(fitness), size=(count, breeding.tournament_size))
+    winners = fitness[contenders].argmax(axis=1)
+    return contenders[np.arange(count), winners]
