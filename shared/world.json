@@ -1,5 +1,12 @@
 {
   "width": 1600,
   "height": 900,
-  "time_step": 0.05
+  "time_step": 0.05,
+  "food": {
+    "count": 40,
+    "radius": 3,
+    "energy": 0.25,
+    "sink_speed": 15,
+    "lifetime": 90
+  }
 }

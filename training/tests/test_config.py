@@ -7,6 +7,7 @@ def test_shared_world_config_loads():
     assert world.width > 0
     assert world.height > 0
     assert world.time_step > 0
+    assert world.food.count > 0
 
 
 def test_shared_species_have_stable_drag():

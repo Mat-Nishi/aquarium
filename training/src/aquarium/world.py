@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 
@@ -10,6 +10,58 @@ class Fish:
     position: np.ndarray
     heading: np.ndarray
     speed: np.ndarray
+    energy: np.ndarray
+
+    @property
+    def alive(self) -> np.ndarray:
+        return self.energy > 0
+
+
+@dataclass(frozen=True)
+class Food:
+    position: np.ndarray
+    age: np.ndarray
+
+
+def random_fish(
+    size: tuple[int, ...], species: Species, world: WorldConfig, rng: np.random.Generator
+) -> Fish:
+    tank = np.array([world.width, world.height])
+    return Fish(
+        position=rng.uniform(species.radius, tank - species.radius, size=(*size, 2)),
+        heading=rng.uniform(0, 2 * np.pi, size=size),
+        speed=np.zeros(size),
+        energy=np.ones(size),
+    )
+
+
+def random_food(size: tuple[int, ...], world: WorldConfig, rng: np.random.Generator) -> Food:
+    age = rng.uniform(0, world.food.lifetime, size=(*size, world.food.count))
+    x = random_spawn_x(size, world, rng)
+    y = np.minimum(age * world.food.sink_speed, world.height - world.food.radius)
+    return Food(np.stack([x, y], axis=-1), age)
+
+
+def random_spawn_x(
+    size: tuple[int, ...], world: WorldConfig, rng: np.random.Generator
+) -> np.ndarray:
+    radius = world.food.radius
+    return rng.uniform(radius, world.width - radius, size=(*size, world.food.count))
+
+
+def step(
+    fish: Fish,
+    food: Food,
+    actions: np.ndarray,
+    spawn_x: np.ndarray,
+    species: Species,
+    world: WorldConfig,
+) -> tuple[Fish, Food, np.ndarray]:
+    fish = burn_energy(swim(fish, actions, species, world), species, world)
+    food = sink(food, world)
+    fish, eaten, meals = eat(fish, food, species, world)
+    food = respawn(food, eaten | (food.age >= world.food.lifetime), spawn_x)
+    return fish, food, meals
 
 
 def swim(fish: Fish, actions: np.ndarray, species: Species, world: WorldConfig) -> Fish:
@@ -25,4 +77,45 @@ def swim(fish: Fish, actions: np.ndarray, species: Species, world: WorldConfig) 
     tank = np.array([world.width, world.height])
     position = np.clip(position, species.radius, tank - species.radius)
 
-    return Fish(position, heading, speed)
+    return replace(
+        fish,
+        position=np.where(fish.alive[..., None], position, fish.position),
+        heading=np.where(fish.alive, heading, fish.heading),
+        speed=np.where(fish.alive, speed, 0.0),
+    )
+
+
+def burn_energy(fish: Fish, species: Species, world: WorldConfig) -> Fish:
+    effort = (fish.speed / species.max_speed) ** 2
+    cost = (species.resting_cost + species.swimming_cost * effort) * world.time_step
+    return replace(fish, energy=np.maximum(fish.energy - cost, 0.0))
+
+
+def sink(food: Food, world: WorldConfig) -> Food:
+    x, y = food.position[..., 0], food.position[..., 1]
+    y = np.minimum(y + world.food.sink_speed * world.time_step, world.height - world.food.radius)
+    return Food(np.stack([x, y], axis=-1), food.age + world.time_step)
+
+
+def eat(
+    fish: Fish, food: Food, species: Species, world: WorldConfig
+) -> tuple[Fish, np.ndarray, np.ndarray]:
+    offsets = fish.position[..., :, None, :] - food.position[..., None, :, :]
+    distance = np.sqrt((offsets**2).sum(axis=-1))
+    distance = np.where(fish.alive[..., None], distance, np.inf)
+
+    fish_index = np.arange(distance.shape[-2])[:, None]
+    nearest = fish_index == distance.argmin(axis=-2, keepdims=True)
+    caught = nearest & (distance <= species.radius + world.food.radius)
+
+    meals = caught.sum(axis=-1)
+    energy = np.minimum(fish.energy + meals * world.food.energy, 1.0)
+    return replace(fish, energy=energy), caught.any(axis=-2), meals
+
+
+def respawn(food: Food, gone: np.ndarray, spawn_x: np.ndarray) -> Food:
+    surface = np.stack([spawn_x, np.zeros_like(spawn_x)], axis=-1)
+    return Food(
+        position=np.where(gone[..., None], surface, food.position),
+        age=np.where(gone, 0.0, food.age),
+    )
