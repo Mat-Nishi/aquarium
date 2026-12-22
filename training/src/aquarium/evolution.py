@@ -1,9 +1,11 @@
+from collections.abc import Iterable
+from concurrent.futures import Executor
 from dataclasses import dataclass
 
 import numpy as np
 
 from aquarium.config import Species, WorldConfig
-from aquarium.simulation import simulate
+from aquarium.simulation import Outcome, simulate
 
 
 @dataclass(frozen=True)
@@ -11,6 +13,7 @@ class Trials:
     fish_per_tank: int = 10
     repeats: int = 8
     steps: int = 1500
+    tanks_per_batch: int = 20
 
 
 @dataclass(frozen=True)
@@ -26,6 +29,7 @@ def score(
     world: WorldConfig,
     trials: Trials,
     rng: np.random.Generator,
+    executor: Executor | None = None,
 ) -> np.ndarray:
     count = len(population)
     if count % trials.fish_per_tank:
@@ -33,10 +37,21 @@ def score(
 
     shuffled = np.stack([rng.permutation(count) for _ in range(trials.repeats)])
     tanks = shuffled.reshape(-1, trials.fish_per_tank)
-    outcome = simulate(population[tanks], species, world, trials.steps, rng)
+    batches = np.array_split(tanks, -(-len(tanks) // trials.tanks_per_batch))
+    seeds = rng.spawn(len(batches))
+    run = executor.map if executor else map
+    outcomes: Iterable[Outcome] = run(
+        simulate,
+        [population[batch] for batch in batches],
+        [species] * len(batches),
+        [world] * len(batches),
+        [trials.steps] * len(batches),
+        seeds,
+    )
 
     fitness = np.zeros(count)
-    np.add.at(fitness, tanks, outcome.meals + outcome.survival)
+    for batch, outcome in zip(batches, outcomes, strict=True):
+        np.add.at(fitness, batch, outcome.meals + outcome.survival)
     return fitness / trials.repeats
 
 

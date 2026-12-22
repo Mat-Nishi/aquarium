@@ -1,3 +1,5 @@
+from concurrent.futures import ProcessPoolExecutor
+
 import numpy as np
 import pytest
 
@@ -52,6 +54,17 @@ def test_food_chasers_score_higher_than_random_fish():
     assert fitness.shape == (20,)
     assert fitness[::2].min() > np.median(fitness[1::2])
     assert fitness[::2].mean() > 2 * fitness[1::2].mean()
+
+
+def test_parallel_scoring_matches_serial_scoring():
+    population = random_genomes(FISH_BRAIN, (40,), np.random.default_rng(0))
+    trials = Trials(repeats=2, steps=50, tanks_per_batch=3)
+
+    serial = score(population, MINNOW, WORLD, trials, np.random.default_rng(1))
+    with ProcessPoolExecutor(2) as executor:
+        parallel = score(population, MINNOW, WORLD, trials, np.random.default_rng(1), executor)
+
+    np.testing.assert_array_equal(serial, parallel)
 
 
 def test_population_must_fill_every_tank():
