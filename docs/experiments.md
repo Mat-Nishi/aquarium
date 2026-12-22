@@ -69,3 +69,38 @@ Average fitness of 200 minnows after 30 generations, with four trials per fish:
 
 **Conclusion:** 0.1 did best or tied on both seeds. Two seeds are too few to
 separate it reliably from 0.03, but both clearly beat 0.01.
+
+## First full minnow run
+
+**Setup:** 200 minnows, 200 generations, eight trials per fish, seed 0. The run took
+about 8 minutes on four cores.
+
+| Generation | Average fitness | Best fitness |
+| ---: | ---: | ---: |
+| 0 | 3.2 | 12.4 |
+| 25 | 15.4 | 32.1 |
+| 50 | 17.8 | 35.3 |
+| 100 | 17.9 | 38.1 |
+| 200 | 18.0 | 36.0 |
+
+Almost all the progress happened in the first 50 generations.
+
+**Evaluation:** the 10 fittest fish of the last generation, against random brains and
+a hand-written food chaser, in 200 tanks never used in training:
+
+| Team | Meals per fish | Time alive |
+| --- | ---: | ---: |
+| Random brains | 2.52 ± 0.06 | 62% |
+| Food chaser | 7.94 ± 0.16 | 71% |
+| Evolved | 18.53 ± 0.21 | 61% |
+
+A second set of 200 unseen tanks gave 2.63, 8.08 and 18.59.
+
+**Conclusion:** evolved minnows eat 7.4 times as much as random ones and 2.3 times as
+much as the hand-written chaser. They swim at nearly full speed all the time, which
+costs a lot of energy, so they spend slightly less time alive than the chaser does.
+
+**Checking for loopholes:** evolved fish take 43% of their meals in the top 5% of the
+tank, where food arrives, against 11% for the chaser. But 28% of their meals are
+pellets that have been sinking for over 10 seconds, so they hunt at every depth
+rather than only waiting at the surface.
