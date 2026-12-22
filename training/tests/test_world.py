@@ -19,7 +19,7 @@ WORLD = WorldConfig(
     width=1000,
     height=500,
     time_step=0.05,
-    food=FoodConfig(count=2, radius=3, energy=0.25, sink_speed=20, lifetime=30),
+    food=FoodConfig(count=2, radius=3, energy=0.25, sink_speed=20, lifetime=30, regrow_time=5),
 )
 SPECIES = Species(
     radius=10,
@@ -150,7 +150,7 @@ def test_tied_fish_do_not_share_one_pellet():
     assert meals.sum() == 1
 
 
-def test_eaten_and_expired_food_returns_to_the_surface():
+def test_eaten_and_expired_food_regrows_at_the_surface():
     fish = make_school([[100.0, 100.0]], energy=[0.5])
     food = Food(np.array([[100.0, 100.0], [800.0, 497.0]]), np.array([5.0, 29.99]))
     still = np.array([[0.0, -1.0]])
@@ -158,7 +158,18 @@ def test_eaten_and_expired_food_returns_to_the_surface():
     _, food, _ = step(fish, food, still, np.array([400.0, 600.0]), SPECIES, WORLD)
 
     np.testing.assert_allclose(food.position, [[400, 0], [600, 0]])
-    np.testing.assert_array_equal(food.age, [0, 0])
+    np.testing.assert_array_equal(food.age, [-5, -5])
+
+
+def test_regrowing_food_cannot_be_eaten_and_does_not_sink():
+    fish = make_school([[100.0, 10.0]], energy=[0.5])
+    food = Food(np.array([[100.0, 0.0], [800.0, 0.0]]), np.array([-1.0, 0.0]))
+
+    food = sink(food, WORLD)
+    _, eaten, _ = eat(fish, food, SPECIES, WORLD)
+
+    np.testing.assert_allclose(food.position[:, 1], [0, 1])
+    assert not eaten.any()
 
 
 def test_batched_tanks_run_independently():

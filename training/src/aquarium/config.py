@@ -12,6 +12,7 @@ class FoodConfig:
     energy: float
     sink_speed: float
     lifetime: float
+    regrow_time: float
 
 
 @dataclass(frozen=True)

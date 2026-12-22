@@ -9,10 +9,9 @@ INPUT_COUNT = 3 * SECTORS + len(WALL_DIRECTIONS) + 2
 
 
 def sense(fish: Fish, food: Food, species: Species, world: WorldConfig) -> np.ndarray:
-    all_food = np.ones((1, food.position.shape[-2]), dtype=bool)
     others = fish.alive[..., None, :] & ~np.eye(fish.energy.shape[-1], dtype=bool)
 
-    seen_food = look(fish, food.position, all_food, species)
+    seen_food = look(fish, food.position, food.available[..., None, :], species)
     seen_threats = np.zeros_like(seen_food)
     seen_kin = look(fish, fish.position, others, species)
     body = np.stack([fish.energy, fish.speed / species.max_speed], axis=-1)

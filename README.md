@@ -24,7 +24,7 @@ viewer that runs the simulation live. Both sides read the same constants from
 
 - [x] Neural network written from scratch in NumPy
 - [x] Tank physics and fish senses
-- [ ] Minnows that evolve to find food
+- [x] Minnows that evolve to find food
 - [ ] Live browser demo
 - [ ] Predators and bottom feeders that evolve together
 - [ ] Brain inspector and generation slider
@@ -41,6 +41,8 @@ python3 -m venv .venv
 source .venv/bin/activate
 pip install -e ".[dev]"
 ruff check . && ruff format --check . && pytest
+aquarium train runs/minnow       # evolve minnows for 200 generations
+aquarium evaluate runs/minnow    # compare them with baselines on unseen tanks
 
 # Viewer
 cd web
