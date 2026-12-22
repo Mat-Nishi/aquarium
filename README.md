@@ -41,6 +41,8 @@ python3 -m venv .venv
 source .venv/bin/activate
 pip install -e ".[dev]"
 ruff check . && ruff format --check . && pytest
+aquarium train runs/minnow       # evolve minnows for 200 generations
+aquarium evaluate runs/minnow    # compare them with baselines on unseen tanks
 
 # Viewer
 cd web

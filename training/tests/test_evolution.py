@@ -3,6 +3,7 @@ from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 import pytest
 
+from aquarium.baselines import food_chaser
 from aquarium.brain import random_genomes
 from aquarium.config import load_species, load_world_config
 from aquarium.evolution import Breeding, Trials, next_generation, score, select
@@ -10,18 +11,6 @@ from aquarium.simulation import FISH_BRAIN, simulate
 
 WORLD = load_world_config()
 MINNOW = load_species()["minnow"]
-
-
-def food_chaser():
-    hidden_weights = np.zeros((FISH_BRAIN.hidden, FISH_BRAIN.inputs))
-    hidden_weights[0, :5] = [-2, -1, 0, 1, 2]  # food seen from left to right
-    output_weights = np.zeros((FISH_BRAIN.outputs, FISH_BRAIN.hidden))
-    output_weights[0, 0] = 3  # turn
-    hidden_biases = np.zeros(FISH_BRAIN.hidden)
-    output_biases = np.zeros(FISH_BRAIN.outputs)
-    return np.concatenate(
-        [hidden_weights.ravel(), hidden_biases, output_weights.ravel(), output_biases]
-    )
 
 
 def test_simulation_is_reproducible():

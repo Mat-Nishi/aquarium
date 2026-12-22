@@ -17,3 +17,6 @@ notes/
 .vscode/
 .idea/
 .DS_Store
+
+# Training output
+training/runs/

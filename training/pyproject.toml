@@ -10,6 +10,9 @@ requires-python = ">=3.11"
 license = "MIT"
 dependencies = ["numpy>=2"]
 
+[project.scripts]
+aquarium = "aquarium.cli:main"
+
 [project.optional-dependencies]
 dev = ["pytest>=8", "ruff>=0.12"]
 
