@@ -1,7 +1,8 @@
 import { expect, test } from "vitest";
-import { worldConfig } from "./config";
+import { species, worldConfig } from "./config";
 
-test("shared world config loads", () => {
+test("shared config loads", () => {
   expect(worldConfig.width).toBeGreaterThan(0);
-  expect(worldConfig.height).toBeGreaterThan(0);
+  expect(worldConfig.food.count).toBeGreaterThan(0);
+  expect(species.minnow?.max_speed).toBeGreaterThan(0);
 });

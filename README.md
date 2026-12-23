@@ -48,7 +48,7 @@ aquarium evaluate runs/minnow    # compare them with baselines on unseen tanks
 cd web
 pnpm install
 pnpm dev
-pnpm typecheck && pnpm test && pnpm build
+pnpm format:check && pnpm typecheck && pnpm test && pnpm build
 ```
 
 ## License

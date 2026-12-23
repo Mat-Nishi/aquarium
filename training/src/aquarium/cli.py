@@ -6,6 +6,7 @@ from pathlib import Path
 from aquarium.config import load_species, load_world_config
 from aquarium.evaluation import champions, compare, latest_checkpoint
 from aquarium.evolution import Trials
+from aquarium.export import export_model
 from aquarium.training import Generation, Run, train
 
 
@@ -26,11 +27,17 @@ def main() -> None:
     evaluate_parser.add_argument("--tanks", type=int, default=200)
     evaluate_parser.add_argument("--seed", type=int, default=1_000_000)
 
+    export_parser = commands.add_parser("export", help="save champions for the web viewer")
+    export_parser.add_argument("folder", type=Path)
+    export_parser.add_argument("destination", type=Path)
+    export_parser.add_argument(
+        "--generations", type=int, nargs="+", default=[0, 10, 20, 50, 100, 200]
+    )
+    export_parser.add_argument("--fish", type=int, default=20)
+
     args = parser.parse_args()
-    if args.command == "train":
-        run_training(args)
-    else:
-        run_evaluation(args)
+    commands_by_name = {"train": run_training, "evaluate": run_evaluation, "export": run_export}
+    commands_by_name[args.command](args)
 
 
 def run_training(args: argparse.Namespace) -> None:
@@ -66,3 +73,9 @@ def run_evaluation(args: argparse.Namespace) -> None:
     for name, result in results.items():
         meals = f"{result.meals:.2f} ± {result.meals_error:.2f}"
         print(f"{name:<12} {meals:>16} {result.survival:>11.0%}")
+
+
+def run_export(args: argparse.Namespace) -> None:
+    export_model(args.folder, args.destination, args.generations, args.fish)
+    size = args.destination.stat().st_size / 1024
+    print(f"wrote {args.destination} ({size:.0f} KiB)")
