@@ -103,11 +103,16 @@ def sink(food: Food, world: WorldConfig) -> Food:
 
 
 def eat(
-    fish: Fish, food: Food, species: Species, world: WorldConfig
+    fish: Fish,
+    food: Food,
+    species: Species,
+    world: WorldConfig,
+    edible: np.ndarray | None = None,
 ) -> tuple[Fish, np.ndarray, np.ndarray]:
     offsets = fish.position[..., :, None, :] - food.position[..., None, :, :]
     distance = np.sqrt((offsets**2).sum(axis=-1))
-    possible = fish.alive[..., :, None] & food.available[..., None, :]
+    edible = food.available if edible is None else edible
+    possible = fish.alive[..., :, None] & edible[..., None, :]
     distance = np.where(possible, distance, np.inf)
 
     fish_index = np.arange(distance.shape[-2])[:, None]

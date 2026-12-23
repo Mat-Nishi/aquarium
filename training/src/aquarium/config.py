@@ -33,6 +33,11 @@ class Species:
     swimming_cost: float
     vision_angle: float
     vision_range: float
+    eats: str = "food"
+    meal_energy: float = 0.0
+    catch_cooldown: float = 0.0
+    confusion: float = 0.0
+    confusion_radius: float = 0.0
 
 
 def load_world_config(path: Path = SHARED_DIR / "world.json") -> WorldConfig:

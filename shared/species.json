@@ -7,6 +7,33 @@
     "resting_cost": 0.02,
     "swimming_cost": 0.04,
     "vision_angle": 5.2,
-    "vision_range": 200
+    "vision_range": 200,
+    "eats": "sinking_food"
+  },
+  "barracuda": {
+    "radius": 16,
+    "max_speed": 200,
+    "turn_rate": 1.5,
+    "drag": 1.5,
+    "resting_cost": 0.015,
+    "swimming_cost": 0.05,
+    "vision_angle": 1.6,
+    "vision_range": 400,
+    "eats": "minnow",
+    "meal_energy": 0.5,
+    "catch_cooldown": 1,
+    "confusion": 0.5,
+    "confusion_radius": 40
+  },
+  "catfish": {
+    "radius": 12,
+    "max_speed": 60,
+    "turn_rate": 3,
+    "drag": 2,
+    "resting_cost": 0.008,
+    "swimming_cost": 0.02,
+    "vision_angle": 6.283185307179586,
+    "vision_range": 90,
+    "eats": "fallen_food"
   }
 }
