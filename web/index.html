@@ -7,7 +7,24 @@
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
-    <canvas id="tank" aria-label="Simulated aquarium"></canvas>
+    <main id="tank" aria-label="Simulated aquarium"></main>
+    <form class="controls" onsubmit="return false;">
+      <label>
+        Brains from
+        <select id="generation"></select>
+      </label>
+      <label>
+        Speed
+        <select id="speed">
+          <option value="0.5">0.5×</option>
+          <option value="1" selected>1×</option>
+          <option value="2">2×</option>
+          <option value="4">4×</option>
+        </select>
+      </label>
+      <button id="pause" type="button">Pause</button>
+      <span>Meals eaten: <output id="meals">0</output></span>
+    </form>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
