@@ -4,6 +4,8 @@ A simulated aquarium where every fish is steered by its own small neural network
 No behaviour is scripted: species differ only in their bodies, senses and diets,
 and evolution has to work out the rest.
 
+**[Try the live demo](https://aquarium.nishisys.dev)**
+
 > **Status:** early development. The project skeleton is in place and the
 > simulation is being built.
 
@@ -25,7 +27,7 @@ viewer that runs the simulation live. Both sides read the same constants from
 - [x] Neural network written from scratch in NumPy
 - [x] Tank physics and fish senses
 - [x] Minnows that evolve to find food
-- [ ] Live browser demo
+- [x] Live browser demo
 - [ ] Predators and bottom feeders that evolve together
 - [ ] Brain inspector and generation slider
 - [ ] Reinforcement learning, compared with evolution
