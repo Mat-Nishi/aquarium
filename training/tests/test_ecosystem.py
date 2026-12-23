@@ -4,7 +4,8 @@ import numpy as np
 import pytest
 
 from aquarium.config import load_species, load_world_config
-from aquarium.ecosystem import Tank, hunt, random_tank, step_ecosystem
+from aquarium.ecosystem import Tank, hunt, random_tank, sense_ecosystem, step_ecosystem
+from aquarium.sensors import INPUT_COUNT
 from aquarium.world import Fish, Food
 
 WORLD = load_world_config()
@@ -163,3 +164,79 @@ def test_batched_tanks_run_independently():
         for name in counts:
             np.testing.assert_allclose(after.fish[name].energy[i], alone.fish[name].energy)
             np.testing.assert_array_equal(meals[name][i], alone_meals[name])
+
+
+FOOD, THREATS, KIN = slice(0, 5), slice(5, 10), slice(10, 15)
+AHEAD = 2
+
+
+def tank_of(minnows, barracudas, catfish, food):
+    return Tank(
+        fish={"minnow": minnows, "barracuda": barracudas, "catfish": catfish},
+        food=food,
+        cooldown={"barracuda": np.zeros(len(barracudas.energy))},
+    )
+
+
+def test_each_species_sees_its_own_food():
+    tank = tank_of(
+        minnows=school([[400, 600]]),
+        barracudas=school([[100, 600]]),
+        catfish=school([[1200, FLOOR - 20]]),
+        food=pellets([[450, 600], [1250, FLOOR]]),
+    )
+
+    senses = sense_ecosystem(tank, SPECIES, WORLD)
+
+    assert senses["minnow"][0, FOOD][AHEAD] > 0
+    assert senses["barracuda"][0, FOOD].max() > 0
+    assert senses["catfish"][0, FOOD].max() > 0
+    far_minnow = sense_ecosystem(
+        tank_of(
+            school([[1200, FLOOR - 20]]),
+            school([[100, 100]]),
+            school([[300, 300]]),
+            pellets([[1250, FLOOR]]),
+        ),
+        SPECIES,
+        WORLD,
+    )
+    assert not far_minnow["minnow"][0, FOOD].any()
+
+
+def test_minnows_see_living_barracudas_as_threats():
+    minnows = school([[500, 500]])
+    tank = tank_of(minnows, school([[550, 500]]), school([[100, 800]]), pellets([[1500, 50]]))
+    dead_hunter = tank_of(
+        minnows, school([[550, 500]], energy=[0.0]), school([[100, 800]]), pellets([[1500, 50]])
+    )
+
+    assert sense_ecosystem(tank, SPECIES, WORLD)["minnow"][0, THREATS][AHEAD] == pytest.approx(0.75)
+    assert not sense_ecosystem(dead_hunter, SPECIES, WORLD)["minnow"][0, THREATS].any()
+
+
+def test_barracudas_and_catfish_see_no_threats():
+    tank = tank_of(
+        school([[500, 500]]),
+        school([[520, 500], [560, 500]]),
+        school([[530, 510]]),
+        pellets([[1500, 50]]),
+    )
+
+    senses = sense_ecosystem(tank, SPECIES, WORLD)
+
+    assert not senses["barracuda"][:, THREATS].any()
+    assert not senses["catfish"][:, THREATS].any()
+    assert senses["barracuda"][0, KIN].max() > 0
+
+
+def test_ecosystem_senses_have_the_usual_shape_and_range():
+    tank = random_tank(
+        (4,), {"minnow": 10, "barracuda": 2, "catfish": 3}, SPECIES, WORLD, np.random.default_rng(0)
+    )
+
+    senses = sense_ecosystem(tank, SPECIES, WORLD)
+
+    for name, count in {"minnow": 10, "barracuda": 2, "catfish": 3}.items():
+        assert senses[name].shape == (4, count, INPUT_COUNT)
+        assert 0 <= senses[name].min() and senses[name].max() <= 1

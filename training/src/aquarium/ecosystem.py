@@ -3,6 +3,7 @@ from dataclasses import dataclass, replace
 import numpy as np
 
 from aquarium.config import Species, WorldConfig
+from aquarium.sensors import SECTORS, assemble, look
 from aquarium.world import (
     Fish,
     Food,
@@ -57,7 +58,6 @@ def step_ecosystem(
         for name, group in tank.fish.items()
     }
     food = sink(tank.food, world)
-    landed = food.position[..., 1] >= world.height - world.food.radius
     meals = {}
 
     eaten = np.zeros_like(food.available)
@@ -65,15 +65,7 @@ def step_ecosystem(
         diet = species[name].eats
         if diet not in FOOD_DIETS:
             continue
-        edible = (
-            food.available
-            & ~eaten
-            & {
-                "food": True,
-                "sinking_food": ~landed,
-                "fallen_food": landed,
-            }[diet]
-        )
+        edible = edible_food(food, diet, world) & ~eaten
         fish[name], caught, meals[name] = eat(fish[name], food, species[name], world, edible)
         eaten |= caught
     food = regrow(food, eaten | (food.age >= world.food.lifetime), spawn_x, world)
@@ -92,6 +84,34 @@ def step_ecosystem(
         )
 
     return Tank(fish, food, cooldown), meals
+
+
+def edible_food(food: Food, diet: str, world: WorldConfig) -> np.ndarray:
+    landed = food.position[..., 1] >= world.height - world.food.radius
+    return food.available & {"food": True, "sinking_food": ~landed, "fallen_food": landed}[diet]
+
+
+def sense_ecosystem(
+    tank: Tank, species: dict[str, Species], world: WorldConfig
+) -> dict[str, np.ndarray]:
+    senses = {}
+    for name, fish in tank.fish.items():
+        body = species[name]
+        if body.eats in FOOD_DIETS:
+            visible = edible_food(tank.food, body.eats, world)
+            seen_food = look(fish, tank.food.position, visible[..., None, :], body)
+        else:
+            prey = tank.fish[body.eats]
+            seen_food = look(fish, prey.position, prey.alive[..., None, :], body)
+
+        seen_threats = np.zeros((*fish.energy.shape, SECTORS))
+        for hunter, group in tank.fish.items():
+            if species[hunter].eats == name:
+                threats = look(fish, group.position, group.alive[..., None, :], body)
+                seen_threats = np.maximum(seen_threats, threats)
+
+        senses[name] = assemble(fish, seen_food, seen_threats, body, world)
+    return senses
 
 
 def hunt(
