@@ -150,3 +150,54 @@ weak to make grouping worth it.
 
 **Next:** food appearing anywhere in the tank, carcasses that feed the catfish, a third
 barracuda and a stronger confusion effect.
+
+## Second ecosystem run
+
+**Changes:** food appears at a random height instead of the surface, fish that starve
+sink and become food for catfish, there are 3 barracudas per tank instead of 2 (60
+instead of 40 in the population), and the confusion effect is stronger: neighbours count
+within 60 units instead of 40, with a factor of 1.5 instead of 0.5.
+
+| | First run | Second run |
+| --- | ---: | ---: |
+| Minnow meals | 10.74 | 6.09 |
+| Minnows alive, on average | 41% | 25% |
+| Barracuda catches | 2.09 | 3.00 |
+| Catfish meals | 1.57 | 4.91 |
+| Catfish alive, on average | 57% | 89% |
+| Pellets on the floor | 3.5 | 10.6 |
+| Minnow neighbours within 40 units | 0.04 | 0.01 |
+
+Every species still beats random brains: minnows 6.09 against 0.48, barracudas 3.00
+against 0.63, catfish 4.91 against 0.81.
+
+Catfish now thrive, and barracudas win the arms race: the minnows' training score fell
+from about 9 at generation 40 to 6.5 at generation 200.
+
+**Still no schooling.** A likely reason is the fitness score, meals + fraction of time
+alive. Surviving is worth at most 1 point against about 6 for meals, while grouping
+means sharing food, so eating alone pays more even with strong protection.
+
+## Survival weight
+
+**Change:** minnow fitness counts survival five times: meals + 5 × fraction of time
+alive. The other species keep meals + survival.
+
+| | Second run | Survival worth 5 |
+| --- | ---: | ---: |
+| Minnow meals | 6.09 | 9.60 |
+| Minnows alive, on average | 25% | 41% |
+| Barracuda catches | 3.00 | 2.24 |
+| Barracudas alive, on average | 77% | 38% |
+| Catfish meals | 4.91 | 3.07 |
+| Minnow neighbours within 40 units | 0.01 | 0.02 |
+
+Minnows learned to eat more and survive longer, which balances the arms race again.
+Catfish eat less because fewer minnows starve and become carcasses.
+
+**Still no schooling.** The minnows learned to escape alone rather than together. Either
+grouping does not pay off under these rules, or it does but evolution cannot find it,
+because moving towards other minnows only helps once they group too.
+
+**Next:** test a hand-written schooling minnow against the evolved barracudas, to tell
+those two apart.
