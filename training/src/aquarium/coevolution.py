@@ -9,11 +9,10 @@ from time import perf_counter
 import numpy as np
 
 from aquarium.brain import forward, random_genomes
-from aquarium.config import Species, WorldConfig
-from aquarium.ecosystem import random_tank, sense_ecosystem, step_ecosystem
+from aquarium.config import EcosystemRules, Species, WorldConfig
+from aquarium.ecosystem import random_spawn, random_tank, sense_ecosystem, step_ecosystem
 from aquarium.evolution import Breeding, next_generation
 from aquarium.simulation import FISH_BRAIN, Outcome
-from aquarium.world import random_spawn_x
 
 Genomes = dict[str, np.ndarray]
 
@@ -53,13 +52,14 @@ def simulate_ecosystem(
     genomes: Genomes,
     species: dict[str, Species],
     world: WorldConfig,
+    rules: EcosystemRules,
     steps: int,
     rng: np.random.Generator,
 ) -> dict[str, Outcome]:
     first = next(iter(genomes.values()))
     tanks = first.shape[:-2]
     counts = {name: group.shape[-2] for name, group in genomes.items()}
-    tank = random_tank(tanks, counts, species, world, rng)
+    tank = random_tank(tanks, counts, species, world, rules, rng)
     prey = [body.eats for body in species.values() if body.eats in counts]
     meals = {name: np.zeros((*tanks, count)) for name, count in counts.items()}
     steps_alive = {name: np.zeros((*tanks, count)) for name, count in counts.items()}
@@ -67,9 +67,9 @@ def simulate_ecosystem(
     for _ in range(steps):
         senses = sense_ecosystem(tank, species, world)
         actions = {name: forward(FISH_BRAIN, genomes[name], senses[name]) for name in counts}
-        spawn_x = random_spawn_x(tanks, world, rng)
+        spawn = random_spawn(tanks, world, rules, rng)
         rolls = {name: rng.random((*tanks, counts[name])) for name in prey}
-        tank, eaten = step_ecosystem(tank, actions, spawn_x, rolls, species, world)
+        tank, eaten = step_ecosystem(tank, actions, spawn, rolls, species, world, rules)
         for name in counts:
             meals[name] += eaten[name]
             steps_alive[name] += tank.fish[name].alive
@@ -81,6 +81,7 @@ def score_ecosystem(
     populations: Genomes,
     species: dict[str, Species],
     world: WorldConfig,
+    rules: EcosystemRules,
     ecosystem: Ecosystem,
     rng: np.random.Generator,
     executor: Executor | None = None,
@@ -100,6 +101,7 @@ def score_ecosystem(
         [{name: populations[name][seats[name][batch]] for name in seats} for batch in batches],
         [species] * len(batches),
         [world] * len(batches),
+        [rules] * len(batches),
         [ecosystem.steps] * len(batches),
         seeds,
     )
@@ -115,6 +117,7 @@ def coevolve(
     run: CoevolutionRun,
     species: dict[str, Species],
     world: WorldConfig,
+    rules: EcosystemRules,
     folder: Path,
     executor: Executor | None = None,
     report: Callable[[int, dict[str, np.ndarray], float], None] = lambda *_: None,
@@ -144,7 +147,9 @@ def coevolve(
         )
         for number in range(run.generations + 1):
             start = perf_counter()
-            fitness = score_ecosystem(populations, species, world, run.ecosystem, rng, executor)
+            fitness = score_ecosystem(
+                populations, species, world, rules, run.ecosystem, rng, executor
+            )
             seconds = perf_counter() - start
             stats = [round(float(f(fitness[name])), 3) for name in names for f in (np.mean, np.max)]
             writer.writerow([number, *stats, round(seconds, 2)])

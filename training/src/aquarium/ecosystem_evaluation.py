@@ -6,10 +6,9 @@ import numpy as np
 
 from aquarium.brain import forward, random_genomes
 from aquarium.coevolution import Genomes
-from aquarium.config import Species, WorldConfig
-from aquarium.ecosystem import random_tank, sense_ecosystem, step_ecosystem
+from aquarium.config import EcosystemRules, Species, WorldConfig
+from aquarium.ecosystem import random_spawn, random_tank, sense_ecosystem, step_ecosystem
 from aquarium.simulation import FISH_BRAIN
-from aquarium.world import random_spawn_x
 
 SCHOOL_RADIUS = 40
 
@@ -39,6 +38,7 @@ def observe(
     teams: Genomes,
     species: dict[str, Species],
     world: WorldConfig,
+    rules: EcosystemRules,
     tanks: int,
     steps: int,
     seed: int,
@@ -48,7 +48,7 @@ def observe(
     genomes = {
         name: np.broadcast_to(team, (tanks, *team.shape[-2:])) for name, team in teams.items()
     }
-    tank = random_tank((tanks,), counts, species, world, rng)
+    tank = random_tank((tanks,), counts, species, world, rules, rng)
     prey = [body.eats for body in species.values() if body.eats in counts]
     floor = world.height - world.food.radius
     meals = {name: np.zeros((tanks, count)) for name, count in counts.items()}
@@ -59,8 +59,8 @@ def observe(
         senses = sense_ecosystem(tank, species, world)
         actions = {name: forward(FISH_BRAIN, genomes[name], senses[name]) for name in counts}
         rolls = {name: rng.random((tanks, counts[name])) for name in prey}
-        spawn_x = random_spawn_x((tanks,), world, rng)
-        tank, eaten = step_ecosystem(tank, actions, spawn_x, rolls, species, world)
+        spawn = random_spawn((tanks,), world, rules, rng)
+        tank, eaten = step_ecosystem(tank, actions, spawn, rolls, species, world, rules)
         for name in counts:
             meals[name] += eaten[name]
             alive[name] += tank.fish[name].alive
@@ -88,6 +88,7 @@ def swap_tests(
     evolved: Genomes,
     species: dict[str, Species],
     world: WorldConfig,
+    rules: EcosystemRules,
     tanks: int,
     steps: int,
     seed: int,
@@ -100,6 +101,6 @@ def swap_tests(
     for name in evolved:
         lineups[f"random {name}"] = {**evolved, name: random_team[name]}
     return {
-        label: observe(teams, species, world, tanks, steps, seed)
+        label: observe(teams, species, world, rules, tanks, steps, seed)
         for label, teams in lineups.items()
     }

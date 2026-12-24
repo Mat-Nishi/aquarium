@@ -4,7 +4,7 @@ from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 from aquarium.coevolution import CoevolutionRun, coevolve
-from aquarium.config import load_species, load_world_config
+from aquarium.config import load_ecosystem_rules, load_species, load_world_config
 from aquarium.ecosystem_evaluation import ecosystem_champions, run_counts, swap_tests
 from aquarium.evaluation import champions, compare, latest_checkpoint
 from aquarium.evolution import Trials
@@ -105,7 +105,15 @@ def run_export(args: argparse.Namespace) -> None:
 def run_coevolution(args: argparse.Namespace) -> None:
     run = CoevolutionRun(generations=args.generations, seed=args.seed)
     with ProcessPoolExecutor(args.workers) as executor:
-        coevolve(run, load_species(), load_world_config(), args.folder, executor, print_species)
+        coevolve(
+            run,
+            load_species(),
+            load_world_config(),
+            load_ecosystem_rules(),
+            args.folder,
+            executor,
+            print_species,
+        )
 
 
 def print_species(number: int, fitness: dict, seconds: float) -> None:
@@ -117,7 +125,13 @@ def run_ecosystem_evaluation(args: argparse.Namespace) -> None:
     checkpoint = latest_checkpoint(args.folder)
     evolved = ecosystem_champions(checkpoint, run_counts(args.folder))
     reports = swap_tests(
-        evolved, load_species(), load_world_config(), args.tanks, Trials().steps, args.seed
+        evolved,
+        load_species(),
+        load_world_config(),
+        load_ecosystem_rules(),
+        args.tanks,
+        Trials().steps,
+        args.seed,
     )
 
     print(f"{checkpoint.name}, {args.tanks} unseen tanks\n")

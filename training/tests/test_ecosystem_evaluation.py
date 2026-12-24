@@ -1,12 +1,13 @@
 import numpy as np
 
 from aquarium.brain import random_genomes
-from aquarium.config import load_species, load_world_config
+from aquarium.config import load_ecosystem_rules, load_species, load_world_config
 from aquarium.ecosystem_evaluation import ecosystem_champions, observe, swap_tests
 from aquarium.simulation import FISH_BRAIN
 
 WORLD = load_world_config()
 SPECIES = load_species()
+RULES = load_ecosystem_rules()
 COUNTS = {"minnow": 4, "barracuda": 1, "catfish": 2}
 
 
@@ -31,7 +32,7 @@ def test_champions_are_the_fittest_of_each_species(tmp_path):
 
 
 def test_observation_reports_every_species():
-    report = observe(teams(), SPECIES, WORLD, tanks=3, steps=40, seed=1)
+    report = observe(teams(), SPECIES, WORLD, RULES, tanks=3, steps=40, seed=1)
 
     assert set(report.meals) == set(COUNTS)
     assert all(0 <= value <= 1 for value in report.survival.values())
@@ -40,7 +41,7 @@ def test_observation_reports_every_species():
 
 
 def test_swap_tests_replace_one_species_at_a_time():
-    reports = swap_tests(teams(), SPECIES, WORLD, tanks=2, steps=20, seed=1)
+    reports = swap_tests(teams(), SPECIES, WORLD, RULES, tanks=2, steps=20, seed=1)
 
     assert list(reports) == [
         "all evolved",

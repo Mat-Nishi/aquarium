@@ -2,7 +2,7 @@ from dataclasses import dataclass, replace
 
 import numpy as np
 
-from aquarium.config import Species, WorldConfig
+from aquarium.config import EcosystemRules, Species, WorldConfig
 from aquarium.sensors import SECTORS, assemble, look
 from aquarium.world import (
     Fish,
@@ -31,6 +31,7 @@ def random_tank(
     counts: dict[str, int],
     species: dict[str, Species],
     world: WorldConfig,
+    rules: EcosystemRules,
     rng: np.random.Generator,
 ) -> Tank:
     fish = {
@@ -42,16 +43,34 @@ def random_tank(
         for name, count in counts.items()
         if species[name].eats not in FOOD_DIETS
     }
-    return Tank(fish, random_food(size, world, rng), cooldown)
+    food = random_food(size, world, rng)
+    if rules.food_appears == "anywhere":
+        spawn = random_spawn(size, world, rules, rng)
+        food = Food(spawn, food.age)
+    return Tank(fish, food, cooldown)
+
+
+def random_spawn(
+    size: tuple[int, ...], world: WorldConfig, rules: EcosystemRules, rng: np.random.Generator
+) -> np.ndarray:
+    radius = world.food.radius
+    shape = (*size, world.food.count)
+    x = rng.uniform(radius, world.width - radius, size=shape)
+    if rules.food_appears == "anywhere":
+        y = rng.uniform(radius, world.height - radius, size=shape)
+    else:
+        y = np.zeros(shape)
+    return np.stack([x, y], axis=-1)
 
 
 def step_ecosystem(
     tank: Tank,
     actions: dict[str, np.ndarray],
-    spawn_x: np.ndarray,
+    spawn: np.ndarray,
     catch_rolls: dict[str, np.ndarray],
     species: dict[str, Species],
     world: WorldConfig,
+    rules: EcosystemRules,
 ) -> tuple[Tank, dict[str, np.ndarray]]:
     fish = {
         name: burn_energy(swim(group, actions[name], species[name], world), species[name], world)
@@ -68,7 +87,8 @@ def step_ecosystem(
         edible = edible_food(food, diet, world) & ~eaten
         fish[name], caught, meals[name] = eat(fish[name], food, species[name], world, edible)
         eaten |= caught
-    food = regrow(food, eaten | (food.age >= world.food.lifetime), spawn_x, world)
+    gone = eaten | (food.age >= world.food.lifetime)
+    food = regrow(food, gone, spawn[..., 0], world, spawn[..., 1])
 
     cooldown = dict(tank.cooldown)
     for name in sorted(cooldown):

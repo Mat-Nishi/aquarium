@@ -124,9 +124,16 @@ def eat(
     return replace(fish, energy=energy), caught.any(axis=-2), meals
 
 
-def regrow(food: Food, gone: np.ndarray, spawn_x: np.ndarray, world: WorldConfig) -> Food:
-    surface = np.stack([spawn_x, np.zeros_like(spawn_x)], axis=-1)
+def regrow(
+    food: Food,
+    gone: np.ndarray,
+    spawn_x: np.ndarray,
+    world: WorldConfig,
+    spawn_y: np.ndarray | None = None,
+) -> Food:
+    spawn_y = np.zeros_like(spawn_x) if spawn_y is None else spawn_y
+    spawned = np.stack([spawn_x, spawn_y], axis=-1)
     return Food(
-        position=np.where(gone[..., None], surface, food.position),
+        position=np.where(gone[..., None], spawned, food.position),
         age=np.where(gone, -world.food.regrow_time, food.age),
     )

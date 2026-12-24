@@ -40,6 +40,11 @@ class Species:
     confusion_radius: float = 0.0
 
 
+@dataclass(frozen=True)
+class EcosystemRules:
+    food_appears: str
+
+
 def load_world_config(path: Path = SHARED_DIR / "world.json") -> WorldConfig:
     values = json.loads(path.read_text(encoding="utf-8"))
     return WorldConfig(**{**values, "food": FoodConfig(**values["food"])})
@@ -48,3 +53,8 @@ def load_world_config(path: Path = SHARED_DIR / "world.json") -> WorldConfig:
 def load_species(path: Path = SHARED_DIR / "species.json") -> dict[str, Species]:
     entries = json.loads(path.read_text(encoding="utf-8"))
     return {name: Species(**values) for name, values in entries.items()}
+
+
+def load_ecosystem_rules(path: Path = SHARED_DIR / "ecosystem.json") -> EcosystemRules:
+    values = json.loads(path.read_text(encoding="utf-8"))
+    return EcosystemRules(values["food_appears"])

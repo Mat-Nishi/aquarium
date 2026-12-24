@@ -3,13 +3,21 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
-from aquarium.config import load_species, load_world_config
-from aquarium.ecosystem import Tank, hunt, random_tank, sense_ecosystem, step_ecosystem
+from aquarium.config import load_ecosystem_rules, load_species, load_world_config
+from aquarium.ecosystem import (
+    Tank,
+    hunt,
+    random_spawn,
+    random_tank,
+    sense_ecosystem,
+    step_ecosystem,
+)
 from aquarium.sensors import INPUT_COUNT
 from aquarium.world import Fish, Food
 
 WORLD = load_world_config()
 SPECIES = load_species()
+RULES = load_ecosystem_rules()
 MINNOW, BARRACUDA, CATFISH = SPECIES["minnow"], SPECIES["barracuda"], SPECIES["catfish"]
 FLOOR = WORLD.height - WORLD.food.radius
 
@@ -31,8 +39,12 @@ def still(group):
 def advance(tank, rolls=None):
     actions = {name: still(group) for name, group in tank.fish.items()}
     rolls = rolls or {"minnow": np.zeros(len(tank.fish["minnow"].energy))}
-    spawn_x = np.full(len(tank.food.age), 800.0)
-    return step_ecosystem(tank, actions, spawn_x, rolls, SPECIES, WORLD)
+    spawn = np.tile([800.0, 0.0], (len(tank.food.age), 1))
+    return step_ecosystem(tank, actions, spawn, rolls, SPECIES, WORLD, RULES)
+
+
+def make_tank(fish, food):
+    return Tank(fish, food, {"barracuda": np.zeros(len(fish["barracuda"].energy))})
 
 
 def pellets(positions, age=5.0):
@@ -40,14 +52,13 @@ def pellets(positions, age=5.0):
 
 
 def test_minnows_eat_sinking_food_and_catfish_eat_fallen_food():
-    tank = Tank(
-        fish={
+    tank = make_tank(
+        {
             "minnow": school([[300, 400], [600, FLOOR]]),
             "catfish": school([[300, 400], [600, FLOOR]]),
             "barracuda": school([[1500, 100]]),
         },
-        food=pellets([[300, 400], [600, FLOOR]]),
-        cooldown={"barracuda": np.zeros(1)},
+        pellets([[300, 400], [600, FLOOR]]),
     )
 
     _, meals = advance(tank)
@@ -125,7 +136,7 @@ def test_dead_minnows_are_not_hunted():
 def test_batched_tanks_run_independently():
     rng = np.random.default_rng(0)
     counts = {"minnow": 6, "barracuda": 2, "catfish": 3}
-    tank = random_tank((3,), counts, SPECIES, WORLD, rng)
+    tank = random_tank((3,), counts, SPECIES, WORLD, RULES, rng)
     tank = replace(
         tank,
         fish={
@@ -136,10 +147,10 @@ def test_batched_tanks_run_independently():
         },
     )
     actions = {name: rng.uniform(-1, 1, size=(3, n, 2)) for name, n in counts.items()}
-    spawn_x = rng.uniform(0, WORLD.width, size=(3, WORLD.food.count))
+    spawn = random_spawn((3,), WORLD, RULES, rng)
     rolls = {"minnow": rng.random((3, 6))}
 
-    after, meals = step_ecosystem(tank, actions, spawn_x, rolls, SPECIES, WORLD)
+    after, meals = step_ecosystem(tank, actions, spawn, rolls, SPECIES, WORLD, RULES)
 
     assert meals["barracuda"].sum() > 0
     for i in range(3):
@@ -156,10 +167,11 @@ def test_batched_tanks_run_independently():
         alone, alone_meals = step_ecosystem(
             one,
             {name: value[i] for name, value in actions.items()},
-            spawn_x[i],
+            spawn[i],
             {"minnow": rolls["minnow"][i]},
             SPECIES,
             WORLD,
+            RULES,
         )
         for name in counts:
             np.testing.assert_allclose(after.fish[name].energy[i], alone.fish[name].energy)
@@ -171,11 +183,7 @@ AHEAD = 2
 
 
 def tank_of(minnows, barracudas, catfish, food):
-    return Tank(
-        fish={"minnow": minnows, "barracuda": barracudas, "catfish": catfish},
-        food=food,
-        cooldown={"barracuda": np.zeros(len(barracudas.energy))},
-    )
+    return make_tank({"minnow": minnows, "barracuda": barracudas, "catfish": catfish}, food)
 
 
 def test_each_species_sees_its_own_food():
@@ -232,7 +240,12 @@ def test_barracudas_and_catfish_see_no_threats():
 
 def test_ecosystem_senses_have_the_usual_shape_and_range():
     tank = random_tank(
-        (4,), {"minnow": 10, "barracuda": 2, "catfish": 3}, SPECIES, WORLD, np.random.default_rng(0)
+        (4,),
+        {"minnow": 10, "barracuda": 2, "catfish": 3},
+        SPECIES,
+        WORLD,
+        RULES,
+        np.random.default_rng(0),
     )
 
     senses = sense_ecosystem(tank, SPECIES, WORLD)
@@ -240,3 +253,10 @@ def test_ecosystem_senses_have_the_usual_shape_and_range():
     for name, count in {"minnow": 10, "barracuda": 2, "catfish": 3}.items():
         assert senses[name].shape == (4, count, INPUT_COUNT)
         assert 0 <= senses[name].min() and senses[name].max() <= 1
+
+
+def test_food_can_appear_anywhere_in_the_water():
+    spawn = random_spawn((2000,), WORLD, RULES, np.random.default_rng(0))
+
+    assert spawn[..., 1].min() < 0.1 * WORLD.height
+    assert spawn[..., 1].max() > 0.9 * WORLD.height

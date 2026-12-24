@@ -12,11 +12,12 @@ from aquarium.coevolution import (
     score_ecosystem,
     simulate_ecosystem,
 )
-from aquarium.config import load_species, load_world_config
+from aquarium.config import load_ecosystem_rules, load_species, load_world_config
 from aquarium.simulation import FISH_BRAIN
 
 WORLD = load_world_config()
 SPECIES = load_species()
+RULES = load_ecosystem_rules()
 SMALL = Ecosystem(
     counts={"minnow": 4, "barracuda": 1, "catfish": 2},
     populations={"minnow": 8, "barracuda": 2, "catfish": 4},
@@ -45,8 +46,8 @@ def test_ecosystem_simulation_is_reproducible():
         for name, count in SMALL.counts.items()
     }
 
-    first = simulate_ecosystem(genomes, SPECIES, WORLD, 30, np.random.default_rng(2))
-    second = simulate_ecosystem(genomes, SPECIES, WORLD, 30, np.random.default_rng(2))
+    first = simulate_ecosystem(genomes, SPECIES, WORLD, RULES, 30, np.random.default_rng(2))
+    second = simulate_ecosystem(genomes, SPECIES, WORLD, RULES, 30, np.random.default_rng(2))
 
     for name, count in SMALL.counts.items():
         assert first[name].meals.shape == (3, count)
@@ -55,10 +56,10 @@ def test_ecosystem_simulation_is_reproducible():
 
 
 def test_parallel_scoring_matches_serial_scoring():
-    serial = score_ecosystem(populations(), SPECIES, WORLD, SMALL, np.random.default_rng(3))
+    serial = score_ecosystem(populations(), SPECIES, WORLD, RULES, SMALL, np.random.default_rng(3))
     with ProcessPoolExecutor(2) as executor:
         parallel = score_ecosystem(
-            populations(), SPECIES, WORLD, SMALL, np.random.default_rng(3), executor
+            populations(), SPECIES, WORLD, RULES, SMALL, np.random.default_rng(3), executor
         )
 
     for name, size in SMALL.populations.items():
@@ -69,7 +70,7 @@ def test_parallel_scoring_matches_serial_scoring():
 def test_coevolution_saves_every_species(tmp_path):
     run = CoevolutionRun(generations=2, checkpoint_every=1, ecosystem=SMALL)
 
-    coevolve(run, SPECIES, WORLD, tmp_path / "run")
+    coevolve(run, SPECIES, WORLD, RULES, tmp_path / "run")
 
     with open(tmp_path / "run" / "history.csv") as history:
         rows = list(csv.DictReader(history))
