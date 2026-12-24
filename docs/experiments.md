@@ -201,3 +201,40 @@ because moving towards other minnows only helps once they group too.
 
 **Next:** test a hand-written schooling minnow against the evolved barracudas, to tell
 those two apart.
+
+## Does schooling pay off?
+
+To tell whether schooling does not pay off or evolution cannot find it, minnows were
+given scripted behaviour and tested against the evolved barracudas and catfish of the
+survival weight run, in 100 unseen tanks.
+
+**Steering towards other minnows**, added to the evolved minnows' own steering, never
+formed real groups: at most 0.2 neighbours on average. Attacks did fail more often, 79%
+success instead of 96%, but grouping cost food and survival fell.
+
+**A flaw in the rules:** a barracuda attacked every minnow it touched in the same step.
+In one test there were more catches than attacks. This punished exactly the tight groups
+that the confusion effect is meant to protect. Each barracuda now attacks at most one
+minnow per step.
+
+**A tight scripted school**, with each minnow swimming straight to the middle of the
+group, under the rule changes below, except that tanks still had 40 pellets:
+
+| Minnows | Confusion effect | Neighbours | Attacks | Catch rate | Time alive |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Alone | on | 0.5 | 742 | 96% | 31% |
+| Tight school | on | 2.8 | 941 | 56% | 36% |
+| Tight school | off | 1.9 | 815 | 100% | 25% |
+
+A tight school now protects minnows, and the protection comes entirely from the
+confusion effect. A school is also easier to find, so the gain is moderate.
+
+**Rule changes** made alongside, to favour calm groups:
+
+- Barracudas store up to 3 energy instead of 1.
+- Pellets hold random energy, from 0.25 to 5 with higher values exponentially rarer,
+  2.0 on average. Fish touching a pellet share it, and there are 20 pellets instead of
+  40 to limit the extra food.
+- Minnows pay 40% less energy at rest and 20% more at full speed.
+- Minnows are scored on survival alone. With plentiful food, the meals count mostly
+  measured how much energy a minnow burned, which rewarded swimming fast.
