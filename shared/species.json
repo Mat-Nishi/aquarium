@@ -4,8 +4,8 @@
     "max_speed": 160,
     "turn_rate": 4,
     "drag": 2,
-    "resting_cost": 0.02,
-    "swimming_cost": 0.04,
+    "resting_cost": 0.012,
+    "swimming_cost": 0.06,
     "vision_angle": 5.2,
     "vision_range": 200,
     "eats": "sinking_food"
