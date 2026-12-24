@@ -83,8 +83,8 @@ def test_coevolution_saves_every_species(tmp_path):
 
 
 def test_survival_counts_more_for_species_with_a_survival_weight():
-    plain = replace(SMALL, survival_weights={})
-    weighted = replace(SMALL, survival_weights={"minnow": 5.0})
+    plain = replace(SMALL, meal_weights={}, survival_weights={})
+    weighted = replace(SMALL, meal_weights={}, survival_weights={"minnow": 5.0})
 
     before = score_ecosystem(populations(), SPECIES, WORLD, RULES, plain, np.random.default_rng(4))
     after = score_ecosystem(
@@ -93,3 +93,14 @@ def test_survival_counts_more_for_species_with_a_survival_weight():
 
     assert (after["minnow"] > before["minnow"]).all()
     np.testing.assert_array_equal(after["catfish"], before["catfish"])
+
+
+def test_species_without_meal_weight_are_scored_on_survival_alone():
+    survival_only = replace(SMALL, meal_weights={"minnow": 0.0}, survival_weights={})
+
+    fitness = score_ecosystem(
+        populations(), SPECIES, WORLD, RULES, survival_only, np.random.default_rng(5)
+    )
+
+    assert fitness["minnow"].min() >= 0
+    assert fitness["minnow"].max() <= 1
