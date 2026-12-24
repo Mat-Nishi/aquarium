@@ -3,6 +3,7 @@ import json
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
+from aquarium.coevolution import CoevolutionRun, coevolve
 from aquarium.config import load_species, load_world_config
 from aquarium.evaluation import champions, compare, latest_checkpoint
 from aquarium.evolution import Trials
@@ -35,8 +36,19 @@ def main() -> None:
     )
     export_parser.add_argument("--fish", type=int, default=20)
 
+    coevolve_parser = commands.add_parser("coevolve", help="evolve every species together")
+    coevolve_parser.add_argument("folder", type=Path)
+    coevolve_parser.add_argument("--generations", type=int, default=CoevolutionRun.generations)
+    coevolve_parser.add_argument("--seed", type=int, default=CoevolutionRun.seed)
+    coevolve_parser.add_argument("--workers", type=int, default=4)
+
     args = parser.parse_args()
-    commands_by_name = {"train": run_training, "evaluate": run_evaluation, "export": run_export}
+    commands_by_name = {
+        "train": run_training,
+        "evaluate": run_evaluation,
+        "export": run_export,
+        "coevolve": run_coevolution,
+    }
     commands_by_name[args.command](args)
 
 
@@ -79,3 +91,14 @@ def run_export(args: argparse.Namespace) -> None:
     export_model(args.folder, args.destination, args.generations, args.fish)
     size = args.destination.stat().st_size / 1024
     print(f"wrote {args.destination} ({size:.0f} KiB)")
+
+
+def run_coevolution(args: argparse.Namespace) -> None:
+    run = CoevolutionRun(generations=args.generations, seed=args.seed)
+    with ProcessPoolExecutor(args.workers) as executor:
+        coevolve(run, load_species(), load_world_config(), args.folder, executor, print_species)
+
+
+def print_species(number: int, fitness: dict, seconds: float) -> None:
+    scores = "  ".join(f"{name} {values.mean():5.2f}" for name, values in fitness.items())
+    print(f"generation {number:>4}  {scores}  {seconds:5.1f}s", flush=True)
