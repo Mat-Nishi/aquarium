@@ -1,3 +1,8 @@
 {
-  "food_appears": "anywhere"
+  "food_appears": "anywhere",
+  "carcass": {
+    "energy_per_mass": 0.001,
+    "sink_speed": 30,
+    "lifetime": 60
+  }
 }

@@ -5,10 +5,12 @@ import pytest
 
 from aquarium.config import load_ecosystem_rules, load_species, load_world_config
 from aquarium.ecosystem import (
+    Carcasses,
     Tank,
     hunt,
     random_spawn,
     random_tank,
+    scavenge,
     sense_ecosystem,
     step_ecosystem,
 )
@@ -43,8 +45,19 @@ def advance(tank, rolls=None):
     return step_ecosystem(tank, actions, spawn, rolls, SPECIES, WORLD, RULES)
 
 
+def no_carcasses(fish):
+    return {
+        name: Carcasses(
+            np.zeros((len(g.energy), 2)), np.zeros(len(g.energy)), np.zeros(len(g.energy))
+        )
+        for name, g in fish.items()
+    }
+
+
 def make_tank(fish, food):
-    return Tank(fish, food, {"barracuda": np.zeros(len(fish["barracuda"].energy))})
+    return Tank(
+        fish, food, {"barracuda": np.zeros(len(fish["barracuda"].energy))}, no_carcasses(fish)
+    )
 
 
 def pellets(positions, age=5.0):
@@ -163,6 +176,10 @@ def test_batched_tanks_run_independently():
             },
             Food(tank.food.position[i], tank.food.age[i]),
             {name: value[i] for name, value in tank.cooldown.items()},
+            {
+                name: Carcasses(*(getattr(c, f)[i] for f in ("position", "energy", "age")))
+                for name, c in tank.carcasses.items()
+            },
         )
         alone, alone_meals = step_ecosystem(
             one,
@@ -260,3 +277,93 @@ def test_food_can_appear_anywhere_in_the_water():
 
     assert spawn[..., 1].min() < 0.1 * WORLD.height
     assert spawn[..., 1].max() > 0.9 * WORLD.height
+
+
+def test_a_starved_fish_becomes_a_carcass_worth_its_mass():
+    starving = school([[300, 400]], energy=[1e-6])
+    tank = make_tank(
+        {"minnow": school([[900, 100]]), "barracuda": school([[1500, 100]]), "catfish": starving},
+        pellets([[50, 50]]),
+    )
+
+    after, _ = advance(tank)
+
+    carcass = after.carcasses["catfish"]
+    assert carcass.energy[0] == pytest.approx(RULES.carcass.energy_per_mass * CATFISH.radius**3)
+    assert carcass.position[0, 1] > 400
+    assert not after.carcasses["minnow"].energy.any()
+
+
+def test_minnows_caught_by_barracudas_leave_no_carcass():
+    tank = make_tank(
+        {
+            "minnow": school([[510, 500]]),
+            "barracuda": school([[500, 500]]),
+            "catfish": school([[100, 800]]),
+        },
+        pellets([[50, 50]]),
+    )
+
+    after, meals = advance(tank)
+
+    np.testing.assert_array_equal(meals["barracuda"], [1])
+    assert not after.carcasses["minnow"].energy.any()
+
+
+def test_carcasses_feed_catfish_in_bites_until_used_up():
+    resting = WORLD.height - BARRACUDA.radius
+    carcass = Carcasses(np.array([[600.0, resting]]), np.array([1.5]), np.array([5.0]))
+    catfish = school([[605, resting], [610, resting]], energy=[0.2, 0.9])
+
+    fed, left, meals = scavenge(catfish, carcass, CATFISH, BARRACUDA, WORLD)
+
+    assert fed.energy == pytest.approx([1.0, 0.9])
+    assert left.energy == pytest.approx([0.7])
+    assert meals == pytest.approx([0.8 / WORLD.food.energy, 0])
+
+
+def test_sinking_carcasses_cannot_be_eaten_yet():
+    carcass = Carcasses(np.array([[600.0, 300.0]]), np.array([1.0]), np.array([5.0]))
+
+    _, left, meals = scavenge(school([[600, 300]]), carcass, CATFISH, MINNOW, WORLD)
+
+    assert left.energy[0] == 1.0
+    assert meals[0] == 0
+
+
+def test_old_carcasses_rot_away():
+    tank = make_tank(
+        {
+            "minnow": school([[900, 100]]),
+            "barracuda": school([[1500, 100]]),
+            "catfish": school([[100, 100]]),
+        },
+        pellets([[50, 50]]),
+    )
+    old = Carcasses(np.array([[600.0, FLOOR]]), np.array([1.0]), np.array([59.99]))
+    tank = replace(tank, carcasses={**tank.carcasses, "minnow": old})
+
+    after, _ = advance(tank)
+
+    assert not after.carcasses["minnow"].energy.any()
+
+
+def test_catfish_see_carcasses_on_the_floor_as_food():
+    resting = WORLD.height - MINNOW.radius
+    tank = make_tank(
+        {
+            "minnow": school([[100, 100]]),
+            "barracuda": school([[1500, 100]]),
+            "catfish": school([[600, resting - 20]]),
+        },
+        pellets([[50, 50]]),
+    )
+    tank = replace(
+        tank,
+        carcasses={
+            **tank.carcasses,
+            "minnow": Carcasses(np.array([[640.0, resting]]), np.array([0.5]), np.array([3.0])),
+        },
+    )
+
+    assert sense_ecosystem(tank, SPECIES, WORLD)["catfish"][0, FOOD].max() > 0
