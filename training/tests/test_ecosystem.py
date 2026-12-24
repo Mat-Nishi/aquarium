@@ -368,3 +368,28 @@ def test_catfish_see_carcasses_on_the_floor_as_food():
     )
 
     assert sense_ecosystem(tank, SPECIES, WORLD)["catfish"][0, FOOD].max() > 0
+
+
+def test_a_barracuda_attacks_only_the_nearest_of_the_minnows_it_touches():
+    barracuda = school([[500, 500]])
+    minnows = school([[510, 500], [492, 500], [500, 515]])
+
+    _, prey, cooldown, meals = hunt(
+        barracuda, minnows, np.zeros(1), np.zeros(3), BARRACUDA, MINNOW, WORLD
+    )
+
+    np.testing.assert_array_equal(meals, [1])
+    np.testing.assert_array_equal(prey.alive, [True, False, True])
+    assert cooldown[0] == BARRACUDA.catch_cooldown
+
+
+def test_only_the_nearest_barracuda_attacks_a_shared_minnow():
+    barracudas = school([[500, 500], [520, 500]])
+    minnow = school([[505, 500]])
+
+    _, _, cooldown, meals = hunt(
+        barracudas, minnow, np.zeros(2), np.zeros(1), BARRACUDA, MINNOW, WORLD
+    )
+
+    np.testing.assert_array_equal(meals, [1, 0])
+    np.testing.assert_array_equal(cooldown, [BARRACUDA.catch_cooldown, 0])

@@ -249,11 +249,15 @@ def hunt(
     distance = np.sqrt((offsets**2).sum(axis=-1))
     ready = predators.alive & (cooldown <= 0)
     possible = ready[..., :, None] & prey.alive[..., None, :]
+    possible &= distance <= predator_species.radius + prey_species.radius
     distance = np.where(possible, distance, np.inf)
 
+    target = distance.argmin(axis=-1)
+    found = np.isfinite(distance.min(axis=-1))
+    chosen = (np.arange(distance.shape[-1]) == target[..., None]) & found[..., None]
+    contested = np.where(chosen, distance, np.inf)
     predator_index = np.arange(distance.shape[-2])[:, None]
-    nearest = predator_index == distance.argmin(axis=-2, keepdims=True)
-    attacks = nearest & (distance <= predator_species.radius + prey_species.radius)
+    attacks = chosen & (predator_index == contested.argmin(axis=-2, keepdims=True))
 
     gaps = prey.position[..., :, None, :] - prey.position[..., None, :, :]
     close = np.sqrt((gaps**2).sum(axis=-1)) <= predator_species.confusion_radius
