@@ -98,8 +98,9 @@ def test_a_barracuda_that_catches_a_minnow_gains_energy_and_the_minnow_dies():
     np.testing.assert_array_equal(cooldown, [BARRACUDA.catch_cooldown])
 
 
-@pytest.mark.parametrize("neighbours, chance", [(0, 1.0), (1, 2 / 3), (4, 1 / 3)])
-def test_neighbours_confuse_the_barracuda(neighbours, chance):
+@pytest.mark.parametrize("neighbours", [0, 1, 4])
+def test_neighbours_confuse_the_barracuda(neighbours):
+    chance = 1 / (1 + BARRACUDA.confusion * neighbours)
     friends = [[515 + 2 * i, 500] for i in range(neighbours)]
     prey = school([[510, 500], *friends])
 

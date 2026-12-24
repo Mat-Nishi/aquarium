@@ -20,10 +20,10 @@ Genomes = dict[str, np.ndarray]
 @dataclass(frozen=True)
 class Ecosystem:
     counts: dict[str, int] = field(
-        default_factory=lambda: {"minnow": 10, "barracuda": 2, "catfish": 3}
+        default_factory=lambda: {"minnow": 10, "barracuda": 3, "catfish": 3}
     )
     populations: dict[str, int] = field(
-        default_factory=lambda: {"minnow": 200, "barracuda": 40, "catfish": 60}
+        default_factory=lambda: {"minnow": 200, "barracuda": 60, "catfish": 60}
     )
     repeats: int = 8
     steps: int = 1500

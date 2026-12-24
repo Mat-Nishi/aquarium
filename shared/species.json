@@ -22,8 +22,8 @@
     "eats": "minnow",
     "meal_energy": 0.5,
     "catch_cooldown": 1,
-    "confusion": 0.5,
-    "confusion_radius": 40
+    "confusion": 1.5,
+    "confusion_radius": 60
   },
   "catfish": {
     "radius": 12,
