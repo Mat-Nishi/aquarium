@@ -25,6 +25,7 @@ class Ecosystem:
     populations: dict[str, int] = field(
         default_factory=lambda: {"minnow": 200, "barracuda": 60, "catfish": 60}
     )
+    survival_weights: dict[str, float] = field(default_factory=lambda: {"minnow": 5.0})
     repeats: int = 8
     steps: int = 1500
     tanks_per_batch: int = 20
@@ -109,7 +110,8 @@ def score_ecosystem(
     fitness = {name: np.zeros(len(group)) for name, group in populations.items()}
     for batch, outcome in zip(batches, outcomes, strict=True):
         for name, result in outcome.items():
-            np.add.at(fitness[name], seats[name][batch], result.meals + result.survival)
+            weight = ecosystem.survival_weights.get(name, 1.0)
+            np.add.at(fitness[name], seats[name][batch], result.meals + weight * result.survival)
     return {name: total / ecosystem.repeats for name, total in fitness.items()}
 
 

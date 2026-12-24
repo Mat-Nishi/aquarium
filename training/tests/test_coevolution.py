@@ -1,5 +1,6 @@
 import csv
 from concurrent.futures import ProcessPoolExecutor
+from dataclasses import replace
 
 import numpy as np
 import pytest
@@ -79,3 +80,16 @@ def test_coevolution_saves_every_species(tmp_path):
     saved = np.load(tmp_path / "run" / "generation_0002.npz")
     assert saved["barracuda_population"].shape == (2, FISH_BRAIN.genome_size)
     assert saved["catfish_fitness"].shape == (4,)
+
+
+def test_survival_counts_more_for_species_with_a_survival_weight():
+    plain = replace(SMALL, survival_weights={})
+    weighted = replace(SMALL, survival_weights={"minnow": 5.0})
+
+    before = score_ecosystem(populations(), SPECIES, WORLD, RULES, plain, np.random.default_rng(4))
+    after = score_ecosystem(
+        populations(), SPECIES, WORLD, RULES, weighted, np.random.default_rng(4)
+    )
+
+    assert (after["minnow"] > before["minnow"]).all()
+    np.testing.assert_array_equal(after["catfish"], before["catfish"])
