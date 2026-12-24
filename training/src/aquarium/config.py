@@ -49,8 +49,16 @@ class CarcassConfig:
 
 
 @dataclass(frozen=True)
+class PelletConfig:
+    count: int
+    max_energy: float
+    energy_scale: float
+
+
+@dataclass(frozen=True)
 class EcosystemRules:
     food_appears: str
+    pellets: PelletConfig
     carcass: CarcassConfig
 
 
@@ -66,4 +74,8 @@ def load_species(path: Path = SHARED_DIR / "species.json") -> dict[str, Species]
 
 def load_ecosystem_rules(path: Path = SHARED_DIR / "ecosystem.json") -> EcosystemRules:
     values = json.loads(path.read_text(encoding="utf-8"))
-    return EcosystemRules(values["food_appears"], CarcassConfig(**values["carcass"]))
+    return EcosystemRules(
+        values["food_appears"],
+        PelletConfig(**values["pellets"]),
+        CarcassConfig(**values["carcass"]),
+    )

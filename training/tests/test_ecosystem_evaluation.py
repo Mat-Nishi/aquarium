@@ -37,7 +37,7 @@ def test_observation_reports_every_species():
     assert set(report.meals) == set(COUNTS)
     assert all(0 <= value <= 1 for value in report.survival.values())
     assert report.neighbours >= 0
-    assert 0 <= report.fallen_food <= WORLD.food.count
+    assert 0 <= report.fallen_food <= RULES.pellets.count
 
 
 def test_swap_tests_replace_one_species_at_a_time():

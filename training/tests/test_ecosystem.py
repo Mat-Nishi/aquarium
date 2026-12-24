@@ -6,8 +6,11 @@ import pytest
 from aquarium.config import load_ecosystem_rules, load_species, load_world_config
 from aquarium.ecosystem import (
     Carcasses,
+    Spawn,
     Tank,
+    graze,
     hunt,
+    pellet_energy,
     random_spawn,
     random_tank,
     scavenge,
@@ -41,7 +44,8 @@ def still(group):
 def advance(tank, rolls=None):
     actions = {name: still(group) for name, group in tank.fish.items()}
     rolls = rolls or {"minnow": np.zeros(len(tank.fish["minnow"].energy))}
-    spawn = np.tile([800.0, 0.0], (len(tank.food.age), 1))
+    count = len(tank.food.age)
+    spawn = Spawn(np.tile([800.0, 0.0], (count, 1)), np.full(count, WORLD.food.energy))
     return step_ecosystem(tank, actions, spawn, rolls, SPECIES, WORLD, RULES)
 
 
@@ -56,7 +60,11 @@ def no_carcasses(fish):
 
 def make_tank(fish, food):
     return Tank(
-        fish, food, {"barracuda": np.zeros(len(fish["barracuda"].energy))}, no_carcasses(fish)
+        fish,
+        food,
+        np.full(len(food.age), WORLD.food.energy),
+        {"barracuda": np.zeros(len(fish["barracuda"].energy))},
+        no_carcasses(fish),
     )
 
 
@@ -176,6 +184,7 @@ def test_batched_tanks_run_independently():
                 for name, group in tank.fish.items()
             },
             Food(tank.food.position[i], tank.food.age[i]),
+            tank.pellets[i],
             {name: value[i] for name, value in tank.cooldown.items()},
             {
                 name: Carcasses(*(getattr(c, f)[i] for f in ("position", "energy", "age")))
@@ -185,7 +194,7 @@ def test_batched_tanks_run_independently():
         alone, alone_meals = step_ecosystem(
             one,
             {name: value[i] for name, value in actions.items()},
-            spawn[i],
+            Spawn(spawn.position[i], spawn.energy[i]),
             {"minnow": rolls["minnow"][i]},
             SPECIES,
             WORLD,
@@ -274,11 +283,29 @@ def test_ecosystem_senses_have_the_usual_shape_and_range():
         assert 0 <= senses[name].min() and senses[name].max() <= 1
 
 
+def test_ecosystem_tanks_use_their_own_pellet_count():
+    tank = random_tank(
+        (2,),
+        {"minnow": 3, "barracuda": 1, "catfish": 1},
+        SPECIES,
+        WORLD,
+        RULES,
+        np.random.default_rng(0),
+    )
+
+    assert tank.food.age.shape == (2, RULES.pellets.count)
+    assert tank.pellets.shape == (2, RULES.pellets.count)
+    assert random_spawn((2,), WORLD, RULES, np.random.default_rng(1)).energy.shape == (
+        2,
+        RULES.pellets.count,
+    )
+
+
 def test_food_can_appear_anywhere_in_the_water():
     spawn = random_spawn((2000,), WORLD, RULES, np.random.default_rng(0))
 
-    assert spawn[..., 1].min() < 0.1 * WORLD.height
-    assert spawn[..., 1].max() > 0.9 * WORLD.height
+    assert spawn.position[..., 1].min() < 0.1 * WORLD.height
+    assert spawn.position[..., 1].max() > 0.9 * WORLD.height
 
 
 def test_a_starved_fish_becomes_a_carcass_worth_its_mass():
@@ -413,3 +440,63 @@ def test_barracudas_hold_more_energy_and_sense_it_as_a_fraction():
         hungry, school([[510, 500]]), np.zeros(1), np.zeros(1), BARRACUDA, MINNOW, WORLD
     )
     assert fed.energy[0] == BARRACUDA.max_energy
+
+
+def test_pellet_energy_falls_off_from_the_smallest_to_the_largest():
+    energy = pellet_energy(np.random.default_rng(0).random(200_000), WORLD, RULES)
+
+    assert energy.min() >= WORLD.food.energy
+    assert energy.max() <= RULES.pellets.max_energy
+    assert energy.mean() == pytest.approx(2.0, abs=0.02)
+    counts, _ = np.histogram(energy, bins=5)
+    assert (np.diff(counts) < 0).all()
+
+
+def test_a_school_shares_a_pellet_and_leaves_the_rest():
+    minnows = school([[300, 400], [303, 400], [297, 400]], energy=[0.5, 0.5, 0.9])
+    food = pellets([[300, 400]])
+
+    fed, left, meals = graze(minnows, food, np.array([2.0]), np.ones(1, bool), MINNOW, WORLD)
+
+    assert fed.energy == pytest.approx([1, 1, 1])
+    assert left == pytest.approx([0.9])
+    assert meals == pytest.approx(np.array([0.5, 0.5, 0.1]) / WORLD.food.energy)
+
+
+def test_a_small_pellet_is_split_by_how_hungry_each_fish_is():
+    minnows = school([[300, 400], [303, 400]], energy=[0.2, 0.6])
+    food = pellets([[300, 400]])
+
+    fed, left, _ = graze(minnows, food, np.array([0.6]), np.ones(1, bool), MINNOW, WORLD)
+
+    assert fed.energy == pytest.approx([0.2 + 0.4, 0.6 + 0.2])
+    assert left == pytest.approx([0])
+
+
+def test_a_full_fish_leaves_the_pellet_alone():
+    full = school([[300, 400]], energy=[1.0])
+
+    _, left, meals = graze(
+        full, pellets([[300, 400]]), np.array([2.0]), np.ones(1, bool), MINNOW, WORLD
+    )
+
+    assert left[0] == 2.0
+    assert meals[0] == 0
+
+
+def test_an_emptied_pellet_regrows_with_new_energy():
+    tank = make_tank(
+        {
+            "minnow": school([[300, 400]], energy=[0.5]),
+            "barracuda": school([[1500, 100]]),
+            "catfish": school([[100, 100]]),
+        },
+        pellets([[300, 400], [900, 400]]),
+    )
+    tank = replace(tank, pellets=np.array([0.3, 2.0]))
+
+    after, _ = advance(tank)
+
+    assert not after.food.available[0]
+    assert after.pellets[0] == WORLD.food.energy
+    assert after.pellets[1] == 2.0

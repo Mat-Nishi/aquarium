@@ -8,7 +8,6 @@ from aquarium.world import (
     Fish,
     Food,
     burn_energy,
-    eat,
     random_fish,
     random_food,
     regrow,
@@ -17,6 +16,7 @@ from aquarium.world import (
 )
 
 FOOD_DIETS = ("food", "sinking_food", "fallen_food")
+EMPTY = 1e-9
 
 
 @dataclass(frozen=True)
@@ -27,9 +27,16 @@ class Carcasses:
 
 
 @dataclass(frozen=True)
+class Spawn:
+    position: np.ndarray
+    energy: np.ndarray
+
+
+@dataclass(frozen=True)
 class Tank:
     fish: dict[str, Fish]
     food: Food
+    pellets: np.ndarray
     cooldown: dict[str, np.ndarray]
     carcasses: dict[str, Carcasses]
 
@@ -57,30 +64,37 @@ def random_tank(
         )
         for name, count in counts.items()
     }
-    food = random_food(size, world, rng)
+    pellets = replace(world.food, count=rules.pellets.count)
+    food = random_food(size, replace(world, food=pellets), rng)
+    spawn = random_spawn(size, world, rules, rng)
     if rules.food_appears == "anywhere":
-        spawn = random_spawn(size, world, rules, rng)
-        food = Food(spawn, food.age)
-    return Tank(fish, food, cooldown, carcasses)
+        food = Food(spawn.position, food.age)
+    return Tank(fish, food, spawn.energy, cooldown, carcasses)
 
 
 def random_spawn(
     size: tuple[int, ...], world: WorldConfig, rules: EcosystemRules, rng: np.random.Generator
-) -> np.ndarray:
+) -> Spawn:
     radius = world.food.radius
-    shape = (*size, world.food.count)
+    shape = (*size, rules.pellets.count)
     x = rng.uniform(radius, world.width - radius, size=shape)
     if rules.food_appears == "anywhere":
         y = rng.uniform(radius, world.height - radius, size=shape)
     else:
         y = np.zeros(shape)
-    return np.stack([x, y], axis=-1)
+    return Spawn(np.stack([x, y], axis=-1), pellet_energy(rng.random(shape), world, rules))
+
+
+def pellet_energy(uniform: np.ndarray, world: WorldConfig, rules: EcosystemRules) -> np.ndarray:
+    lowest, scale = world.food.energy, rules.pellets.energy_scale
+    span = rules.pellets.max_energy - lowest
+    return lowest - scale * np.log(1 - uniform * (1 - np.exp(-span / scale)))
 
 
 def step_ecosystem(
     tank: Tank,
     actions: dict[str, np.ndarray],
-    spawn: np.ndarray,
+    spawn: Spawn,
     catch_rolls: dict[str, np.ndarray],
     species: dict[str, Species],
     world: WorldConfig,
@@ -106,24 +120,27 @@ def step_ecosystem(
         for name in fish
     }
     food = sink(tank.food, world)
+    pellets = tank.pellets
     meals = {}
 
-    eaten = np.zeros_like(food.available)
     for name in sorted(fish):
         diet = species[name].eats
         if diet not in FOOD_DIETS:
             continue
-        edible = edible_food(food, diet, world) & ~eaten
-        fish[name], caught, meals[name] = eat(fish[name], food, species[name], world, edible)
-        eaten |= caught
+        edible = edible_food(food, diet, world)
+        fish[name], pellets, meals[name] = graze(
+            fish[name], food, pellets, edible, species[name], world
+        )
         if diet == "fallen_food":
             for dead in sorted(carcasses):
                 fish[name], carcasses[dead], scavenged = scavenge(
                     fish[name], carcasses[dead], species[name], species[dead], world
                 )
                 meals[name] = meals[name] + scavenged
+    eaten = food.available & (pellets <= EMPTY)
     gone = eaten | (food.age >= world.food.lifetime)
-    food = regrow(food, gone, spawn[..., 0], world, spawn[..., 1])
+    food = regrow(food, gone, spawn.position[..., 0], world, spawn.position[..., 1])
+    pellets = np.where(gone, spawn.energy, pellets)
 
     cooldown = dict(tank.cooldown)
     for name in sorted(cooldown):
@@ -138,7 +155,34 @@ def step_ecosystem(
             world,
         )
 
-    return Tank(fish, food, cooldown, carcasses), meals
+    return Tank(fish, food, pellets, cooldown, carcasses), meals
+
+
+def graze(
+    eaters: Fish,
+    food: Food,
+    pellets: np.ndarray,
+    edible: np.ndarray,
+    body: Species,
+    world: WorldConfig,
+) -> tuple[Fish, np.ndarray, np.ndarray]:
+    offsets = eaters.position[..., :, None, :] - food.position[..., None, :, :]
+    distance = np.sqrt((offsets**2).sum(axis=-1))
+    reachable = eaters.alive[..., :, None] & edible[..., None, :]
+    reachable &= distance <= body.radius + world.food.radius
+    distance = np.where(reachable, distance, np.inf)
+
+    nearest = distance.argmin(axis=-1)
+    found = np.isfinite(distance.min(axis=-1))
+    chosen = (np.arange(distance.shape[-1]) == nearest[..., None]) & found[..., None]
+    wanted = chosen * (body.max_energy - eaters.energy)[..., None]
+    demand = wanted.sum(axis=-2)
+    share = np.where(demand > 0, np.minimum(1, pellets / np.where(demand > 0, demand, 1)), 0)
+    bites = wanted * share[..., None, :]
+
+    gained = bites.sum(axis=-1)
+    eaters = replace(eaters, energy=np.minimum(eaters.energy + gained, body.max_energy))
+    return eaters, pellets - bites.sum(axis=-2), gained / world.food.energy
 
 
 def drop_carcasses(
