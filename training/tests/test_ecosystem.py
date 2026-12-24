@@ -197,6 +197,7 @@ def test_batched_tanks_run_independently():
 
 
 FOOD, THREATS, KIN = slice(0, 5), slice(5, 10), slice(10, 15)
+ENERGY = -2
 AHEAD = 2
 
 
@@ -393,3 +394,22 @@ def test_only_the_nearest_barracuda_attacks_a_shared_minnow():
 
     np.testing.assert_array_equal(meals, [1, 0])
     np.testing.assert_array_equal(cooldown, [BARRACUDA.catch_cooldown, 0])
+
+
+def test_barracudas_hold_more_energy_and_sense_it_as_a_fraction():
+    tank = random_tank(
+        (2,),
+        {"minnow": 3, "barracuda": 2, "catfish": 1},
+        SPECIES,
+        WORLD,
+        RULES,
+        np.random.default_rng(0),
+    )
+    assert (tank.fish["barracuda"].energy == BARRACUDA.max_energy).all()
+    assert sense_ecosystem(tank, SPECIES, WORLD)["barracuda"][..., ENERGY] == pytest.approx(1)
+
+    hungry = school([[500, 500]], energy=[2.8])
+    fed, _, _, _ = hunt(
+        hungry, school([[510, 500]]), np.zeros(1), np.zeros(1), BARRACUDA, MINNOW, WORLD
+    )
+    assert fed.energy[0] == BARRACUDA.max_energy

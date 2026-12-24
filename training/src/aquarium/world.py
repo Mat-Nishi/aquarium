@@ -35,7 +35,7 @@ def random_fish(
         position=rng.uniform(species.radius, tank - species.radius, size=(*size, 2)),
         heading=rng.uniform(0, 2 * np.pi, size=size),
         speed=np.zeros(size),
-        energy=np.ones(size),
+        energy=np.full(size, species.max_energy),
     )
 
 
@@ -120,7 +120,7 @@ def eat(
     caught = nearest & (distance <= species.radius + world.food.radius)
 
     meals = caught.sum(axis=-1)
-    energy = np.minimum(fish.energy + meals * world.food.energy, 1.0)
+    energy = np.minimum(fish.energy + meals * world.food.energy, species.max_energy)
     return replace(fish, energy=energy), caught.any(axis=-2), meals
 
 

@@ -188,7 +188,7 @@ def scavenge(
             eater.radius + dead.radius
         )
         chosen = (eater_index == nearest[..., None]) & reached[..., None]
-        room = np.take_along_axis(1 - energy, nearest[..., None], axis=-1)[..., 0]
+        room = np.take_along_axis(eater.max_energy - energy, nearest[..., None], axis=-1)[..., 0]
         bite = np.where(reached, np.minimum(remaining[..., slot], room), 0.0)
         energy = energy + chosen * bite[..., None]
         meals = meals + chosen * (bite / world.food.energy)[..., None]
@@ -275,7 +275,9 @@ def hunt(
     )
     predators = replace(
         predators,
-        energy=np.minimum(predators.energy + meals * predator_species.meal_energy, 1.0),
+        energy=np.minimum(
+            predators.energy + meals * predator_species.meal_energy, predator_species.max_energy
+        ),
     )
     prey = replace(prey, energy=np.where(catches.any(axis=-2), 0.0, prey.energy))
     return predators, prey, cooldown, meals

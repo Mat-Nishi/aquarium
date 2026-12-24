@@ -22,7 +22,7 @@ def assemble(
 ) -> np.ndarray:
     others = fish.alive[..., None, :] & ~np.eye(fish.energy.shape[-1], dtype=bool)
     seen_kin = look(fish, fish.position, others, species)
-    body = np.stack([fish.energy, fish.speed / species.max_speed], axis=-1)
+    body = np.stack([fish.energy / species.max_energy, fish.speed / species.max_speed], axis=-1)
 
     return np.concatenate(
         [seen_food, seen_threats, seen_kin, feel_walls(fish, species, world), body], axis=-1

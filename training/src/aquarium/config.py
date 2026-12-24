@@ -38,6 +38,7 @@ class Species:
     catch_cooldown: float = 0.0
     confusion: float = 0.0
     confusion_radius: float = 0.0
+    max_energy: float = 1.0
 
 
 @dataclass(frozen=True)

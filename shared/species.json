@@ -20,6 +20,7 @@
     "vision_angle": 1.6,
     "vision_range": 400,
     "eats": "minnow",
+    "max_energy": 3,
     "meal_energy": 0.5,
     "catch_cooldown": 1,
     "confusion": 1.5,
