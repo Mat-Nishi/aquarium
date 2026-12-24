@@ -104,3 +104,49 @@ costs a lot of energy, so they spend slightly less time alive than the chaser do
 tank, where food arrives, against 11% for the chaser. But 28% of their meals are
 pellets that have been sinking for over 10 seconds, so they hunt at every depth
 rather than only waiting at the surface.
+
+## First ecosystem run
+
+**Setup:** 10 minnows, 2 barracudas and 3 catfish per tank. Each species has its own
+population (200, 40 and 60) and all three evolve together for 200 generations, seed 0.
+Minnows eat sinking food, catfish eat food on the floor and barracudas eat minnows. A
+minnow with neighbours within 40 units is harder to catch: the chance is
+1 / (1 + 0.5 × neighbours).
+
+**Did each species learn?** The champions of the last generation in 100 unseen tanks,
+replacing one species at a time with random brains (`aquarium evaluate-ecosystem`):
+
+| Species | Evolved | Random brains |
+| --- | ---: | ---: |
+| Minnow, meals | 10.74 | 0.61 |
+| Barracuda, minnows caught | 2.09 | 0.88 |
+| Catfish, meals | 1.57 | 0.18 |
+
+All three learned, minnows most and barracudas least.
+
+**Arms race or cycling?** Minnows caught per barracuda, pitting barracudas from one
+generation against minnows from another (measured with a one-off script):
+
+| Barracudas \ Minnows | 20 | 50 | 100 | 150 | 200 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 20 | 2.58 | 2.38 | 1.64 | 1.54 | 1.73 |
+| 50 | 3.13 | 2.73 | 2.30 | 1.88 | 1.69 |
+| 100 | 3.33 | 2.74 | 2.73 | 2.08 | 1.85 |
+| 150 | 3.56 | 3.12 | 3.20 | 2.62 | 2.09 |
+| 200 | 3.36 | 3.24 | 3.10 | 2.48 | 2.10 |
+
+Later barracudas catch more minnows of every generation, and later minnows are harder
+to catch for barracudas of every generation. This is an arms race rather than a cycle,
+so opponents from past generations were not needed. It also explains why the
+barracudas' training score fell late in the run.
+
+**Food on the floor:** evolved minnows catch most food before it lands. An average of
+3.5 pellets rest on the floor with evolved minnows, against 9.4 with random ones.
+Evolved minnows stay in the upper third of the tank.
+
+**No schooling:** evolved minnows average 0.04 neighbours within 40 units, about the
+same as random minnows. With two barracudas per tank, the confusion effect seems too
+weak to make grouping worth it.
+
+**Next:** food appearing anywhere in the tank, carcasses that feed the catfish, a third
+barracuda and a stronger confusion effect.
