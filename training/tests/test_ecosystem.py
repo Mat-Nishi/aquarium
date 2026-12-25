@@ -500,3 +500,24 @@ def test_an_emptied_pellet_regrows_with_new_energy():
     assert not after.food.available[0]
     assert after.pellets[0] == WORLD.food.energy
     assert after.pellets[1] == 2.0
+
+
+def test_dead_minnows_do_not_confuse_a_barracuda():
+    minnows = school([[510, 500], [520, 500]], energy=[0.5, 0.0])
+
+    _, _, _, meals = hunt(
+        school([[500, 500]]), minnows, np.zeros(1), np.array([0.99, 0]), BARRACUDA, MINNOW, WORLD
+    )
+
+    np.testing.assert_array_equal(meals, [1])
+
+
+def test_a_scavenger_with_a_large_tank_eats_past_one():
+    glutton = replace(CATFISH, max_energy=3.0)
+    resting = WORLD.height - MINNOW.radius
+    carcass = Carcasses(np.array([[600.0, resting]]), np.array([4.0]), np.array([1.0]))
+
+    fed, left, _ = scavenge(school([[605, resting]]), carcass, glutton, MINNOW, WORLD)
+
+    assert fed.energy[0] == pytest.approx(3.0)
+    assert left.energy[0] == pytest.approx(1.5)
