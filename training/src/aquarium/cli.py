@@ -8,7 +8,7 @@ from aquarium.config import load_ecosystem_rules, load_species, load_world_confi
 from aquarium.ecosystem_evaluation import ecosystem_champions, run_counts, swap_tests
 from aquarium.evaluation import champions, compare, latest_checkpoint
 from aquarium.evolution import Trials
-from aquarium.export import export_model
+from aquarium.export import export_ecosystem, export_model, is_ecosystem_run
 from aquarium.training import Generation, Run, train
 
 
@@ -97,7 +97,10 @@ def run_evaluation(args: argparse.Namespace) -> None:
 
 
 def run_export(args: argparse.Namespace) -> None:
-    export_model(args.folder, args.destination, args.generations, args.fish)
+    if is_ecosystem_run(args.folder):
+        export_ecosystem(args.folder, args.destination, args.generations)
+    else:
+        export_model(args.folder, args.destination, args.generations, args.fish)
     size = args.destination.stat().st_size / 1024
     print(f"wrote {args.destination} ({size:.0f} KiB)")
 
