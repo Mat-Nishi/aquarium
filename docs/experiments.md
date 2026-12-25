@@ -262,3 +262,31 @@ and moving towards other minnows only pays once they move towards you too.
 
 **Conclusion for now:** under these rules, schooling would help but does not evolve.
 Rule changes to promote it are left for a later milestone.
+
+## Level catfish
+
+**Problem:** in the viewer, catfish climbed the side walls and spent much of their time
+on the floor facing straight down, pushing into it. Fish could point in any direction,
+and walls let them slide along.
+
+**Change:** catfish tilt at most 20° up or down. Turning past the limit turns them
+around instead, so the brain keeps its single turn output.
+
+| Catfish, share of time | Before | After retraining |
+| --- | ---: | ---: |
+| At a side wall | 6.4% | 0.9% |
+| On the floor facing down | 38.4% | 0.0% |
+| Pointing steeply up or down | 65.5% | 0.0% |
+
+| Species | Evolved | Random brains | Previous run |
+| --- | ---: | ---: | ---: |
+| Minnows, time alive | 41% | 15% | 39% |
+| Barracudas, minnows caught | 2.68 | 0.35 | 2.75 |
+| Catfish, meals | 0.92 | 0.13 | 2.77 |
+| Catfish, time alive | 93% | 96% | 66% |
+
+**Why catfish eat less now:** catfish burn very little energy, and a nearly full fish
+can only eat what it has burned. Pushing into the floor at full thrust burned energy
+without moving, which made room for more meals, so the old score rewarded it. Without
+it, catfish rest and eat what they need. This is the same flaw that led to scoring
+minnows on survival alone.
