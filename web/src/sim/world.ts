@@ -51,7 +51,7 @@ export function swim(
   }
   const [turn, thrust] = action as [number, number];
   const throttle = (thrust + 1) / 2;
-  fish.heading += turn * species.turn_rate * world.time_step;
+  fish.heading = limitPitch(fish.heading + turn * species.turn_rate * world.time_step, species);
   fish.speed += (throttle * species.max_speed - fish.speed) * species.drag * world.time_step;
   fish.x = clamp(
     fish.x + Math.cos(fish.heading) * fish.speed * world.time_step,
@@ -113,6 +113,15 @@ export function regrow(food: Food, spawnX: number, world: WorldConfig, spawnY = 
   food.x = spawnX;
   food.y = spawnY;
   food.age = -world.food.regrow_time;
+}
+
+export function limitPitch(heading: number, species: Species): number {
+  if (species.max_pitch >= Math.PI / 2) return heading;
+  let facingRight = Math.cos(heading) >= 0;
+  let pitch = Math.atan2(Math.sin(heading), Math.abs(Math.cos(heading)));
+  if (Math.abs(pitch) > species.max_pitch) facingRight = !facingRight;
+  pitch = clamp(pitch, -species.max_pitch, species.max_pitch);
+  return facingRight ? pitch : Math.PI - pitch;
 }
 
 function clamp(value: number, low: number, high: number): number {

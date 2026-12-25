@@ -1,4 +1,5 @@
 import json
+import math
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -39,6 +40,7 @@ class Species:
     confusion: float = 0.0
     confusion_radius: float = 0.0
     max_energy: float = 1.0
+    max_pitch: float = math.pi / 2
 
 
 @dataclass(frozen=True)
