@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import type { Species, WorldConfig } from "./config";
+import { SPECIES_DEFAULTS, type Species, type WorldConfig } from "./config";
 import { feelWalls } from "./sensors";
 import { type Fish, type Food, eat, step } from "./world";
 
@@ -18,6 +18,7 @@ const species: Species = {
   swimming_cost: 0.04,
   vision_angle: 5,
   vision_range: 200,
+  ...SPECIES_DEFAULTS,
 };
 
 const fishAt = (x: number, y: number, heading = 0): Fish => ({

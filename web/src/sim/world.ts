@@ -104,14 +104,14 @@ export function eat(
     return true;
   });
   fish.forEach((one, i) => {
-    one.energy = Math.min(one.energy + meals[i]! * world.food.energy, 1);
+    one.energy = Math.min(one.energy + meals[i]! * world.food.energy, species.max_energy);
   });
   return { meals, eaten };
 }
 
-export function regrow(food: Food, spawnX: number, world: WorldConfig): void {
+export function regrow(food: Food, spawnX: number, world: WorldConfig, spawnY = 0): void {
   food.x = spawnX;
-  food.y = 0;
+  food.y = spawnY;
   food.age = -world.food.regrow_time;
 }
 

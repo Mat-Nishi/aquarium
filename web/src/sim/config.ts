@@ -1,3 +1,4 @@
+import ecosystemJson from "../../../shared/ecosystem.json";
 import speciesJson from "../../../shared/species.json";
 import worldJson from "../../../shared/world.json";
 
@@ -26,7 +27,39 @@ export interface Species {
   readonly swimming_cost: number;
   readonly vision_angle: number;
   readonly vision_range: number;
+  readonly eats: string;
+  readonly max_energy: number;
+  readonly meal_energy: number;
+  readonly catch_cooldown: number;
+  readonly confusion: number;
+  readonly confusion_radius: number;
 }
 
+export interface EcosystemRules {
+  readonly food_appears: string;
+  readonly pellets: {
+    readonly count: number;
+    readonly max_energy: number;
+    readonly energy_scale: number;
+  };
+  readonly carcass: {
+    readonly energy_per_mass: number;
+    readonly sink_speed: number;
+    readonly lifetime: number;
+  };
+}
+
+export const SPECIES_DEFAULTS = {
+  eats: "food",
+  max_energy: 1,
+  meal_energy: 0,
+  catch_cooldown: 0,
+  confusion: 0,
+  confusion_radius: 0,
+} as const;
+
 export const worldConfig: WorldConfig = worldJson;
-export const species: Readonly<Record<string, Species>> = speciesJson;
+export const ecosystemRules: EcosystemRules = ecosystemJson;
+export const species: Readonly<Record<string, Species>> = Object.fromEntries(
+  Object.entries(speciesJson).map(([name, values]) => [name, { ...SPECIES_DEFAULTS, ...values }]),
+);
