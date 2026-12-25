@@ -104,3 +104,161 @@ costs a lot of energy, so they spend slightly less time alive than the chaser do
 tank, where food arrives, against 11% for the chaser. But 28% of their meals are
 pellets that have been sinking for over 10 seconds, so they hunt at every depth
 rather than only waiting at the surface.
+
+## First ecosystem run
+
+**Setup:** 10 minnows, 2 barracudas and 3 catfish per tank. Each species has its own
+population (200, 40 and 60) and all three evolve together for 200 generations, seed 0.
+Minnows eat sinking food, catfish eat food on the floor and barracudas eat minnows. A
+minnow with neighbours within 40 units is harder to catch: the chance is
+1 / (1 + 0.5 × neighbours).
+
+**Did each species learn?** The champions of the last generation in 100 unseen tanks,
+replacing one species at a time with random brains (`aquarium evaluate-ecosystem`):
+
+| Species | Evolved | Random brains |
+| --- | ---: | ---: |
+| Minnow, meals | 10.74 | 0.61 |
+| Barracuda, minnows caught | 2.09 | 0.88 |
+| Catfish, meals | 1.57 | 0.18 |
+
+All three learned, minnows most and barracudas least.
+
+**Arms race or cycling?** Minnows caught per barracuda, pitting barracudas from one
+generation against minnows from another (measured with a one-off script):
+
+| Barracudas \ Minnows | 20 | 50 | 100 | 150 | 200 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 20 | 2.58 | 2.38 | 1.64 | 1.54 | 1.73 |
+| 50 | 3.13 | 2.73 | 2.30 | 1.88 | 1.69 |
+| 100 | 3.33 | 2.74 | 2.73 | 2.08 | 1.85 |
+| 150 | 3.56 | 3.12 | 3.20 | 2.62 | 2.09 |
+| 200 | 3.36 | 3.24 | 3.10 | 2.48 | 2.10 |
+
+Later barracudas catch more minnows of every generation, and later minnows are harder
+to catch for barracudas of every generation. This is an arms race rather than a cycle,
+so opponents from past generations were not needed. It also explains why the
+barracudas' training score fell late in the run.
+
+**Food on the floor:** evolved minnows catch most food before it lands. An average of
+3.5 pellets rest on the floor with evolved minnows, against 9.4 with random ones.
+Evolved minnows stay in the upper third of the tank.
+
+**No schooling:** evolved minnows average 0.04 neighbours within 40 units, about the
+same as random minnows. With two barracudas per tank, the confusion effect seems too
+weak to make grouping worth it.
+
+**Next:** food appearing anywhere in the tank, carcasses that feed the catfish, a third
+barracuda and a stronger confusion effect.
+
+## Second ecosystem run
+
+**Changes:** food appears at a random height instead of the surface, fish that starve
+sink and become food for catfish, there are 3 barracudas per tank instead of 2 (60
+instead of 40 in the population), and the confusion effect is stronger: neighbours count
+within 60 units instead of 40, with a factor of 1.5 instead of 0.5.
+
+| | First run | Second run |
+| --- | ---: | ---: |
+| Minnow meals | 10.74 | 6.09 |
+| Minnows alive, on average | 41% | 25% |
+| Barracuda catches | 2.09 | 3.00 |
+| Catfish meals | 1.57 | 4.91 |
+| Catfish alive, on average | 57% | 89% |
+| Pellets on the floor | 3.5 | 10.6 |
+| Minnow neighbours within 40 units | 0.04 | 0.01 |
+
+Every species still beats random brains: minnows 6.09 against 0.48, barracudas 3.00
+against 0.63, catfish 4.91 against 0.81.
+
+Catfish now thrive, and barracudas win the arms race: the minnows' training score fell
+from about 9 at generation 40 to 6.5 at generation 200.
+
+**Still no schooling.** A likely reason is the fitness score, meals + fraction of time
+alive. Surviving is worth at most 1 point against about 6 for meals, while grouping
+means sharing food, so eating alone pays more even with strong protection.
+
+## Survival weight
+
+**Change:** minnow fitness counts survival five times: meals + 5 × fraction of time
+alive. The other species keep meals + survival.
+
+| | Second run | Survival worth 5 |
+| --- | ---: | ---: |
+| Minnow meals | 6.09 | 9.60 |
+| Minnows alive, on average | 25% | 41% |
+| Barracuda catches | 3.00 | 2.24 |
+| Barracudas alive, on average | 77% | 38% |
+| Catfish meals | 4.91 | 3.07 |
+| Minnow neighbours within 40 units | 0.01 | 0.02 |
+
+Minnows learned to eat more and survive longer, which balances the arms race again.
+Catfish eat less because fewer minnows starve and become carcasses.
+
+**Still no schooling.** The minnows learned to escape alone rather than together. Either
+grouping does not pay off under these rules, or it does but evolution cannot find it,
+because moving towards other minnows only helps once they group too.
+
+**Next:** test a hand-written schooling minnow against the evolved barracudas, to tell
+those two apart.
+
+## Does schooling pay off?
+
+To tell whether schooling does not pay off or evolution cannot find it, minnows were
+given scripted behaviour and tested against the evolved barracudas and catfish of the
+survival weight run, in 100 unseen tanks.
+
+**Steering towards other minnows**, added to the evolved minnows' own steering, never
+formed real groups: at most 0.2 neighbours on average. Attacks did fail more often, 79%
+success instead of 96%, but grouping cost food and survival fell.
+
+**A flaw in the rules:** a barracuda attacked every minnow it touched in the same step.
+In one test there were more catches than attacks. This punished exactly the tight groups
+that the confusion effect is meant to protect. Each barracuda now attacks at most one
+minnow per step.
+
+**A tight scripted school**, with each minnow swimming straight to the middle of the
+group, under the rule changes below, except that tanks still had 40 pellets:
+
+| Minnows | Confusion effect | Neighbours | Attacks | Catch rate | Time alive |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Alone | on | 0.5 | 742 | 96% | 31% |
+| Tight school | on | 2.8 | 941 | 56% | 36% |
+| Tight school | off | 1.9 | 815 | 100% | 25% |
+
+A tight school now protects minnows, and the protection comes entirely from the
+confusion effect. A school is also easier to find, so the gain is moderate.
+
+**Rule changes** made alongside, to favour calm groups:
+
+- Barracudas store up to 3 energy instead of 1.
+- Pellets hold random energy, from 0.25 to 5 with higher values exponentially rarer,
+  2.0 on average. Fish touching a pellet share it, and there are 20 pellets instead of
+  40 to limit the extra food.
+- Minnows pay 40% less energy at rest and 20% more at full speed.
+- Minnows are scored on survival alone. With plentiful food, the meals count mostly
+  measured how much energy a minnow burned, which rewarded swimming fast.
+
+## Third ecosystem run
+
+**Setup:** the rule changes above: one attack per barracuda per step, barracudas store 3
+energy, 20 pellets with shareable random energy, cheaper resting for minnows, and
+minnows scored on survival alone.
+
+| Species | Evolved | Random brains |
+| --- | ---: | ---: |
+| Minnows, time alive | 39% | 16% |
+| Barracudas, minnows caught | 2.75 | 0.17 |
+| Catfish, meals | 2.77 | 0.37 |
+
+Every species learned. Barracudas improved fast at first and the minnows' average score
+fell from 2.3 to 1.5 by generation 40, then the minnows slowly recovered to 1.95 and were
+still improving at generation 200.
+
+**Still no schooling:** 0.03 neighbours on average, the same as random minnows. Evolved
+minnows escaping alone stay alive 39% of the time, more than the scripted tight school
+(36%), which did not dodge. Solo escape is a strong strategy that evolution finds first,
+and moving towards other minnows only pays once they move towards you too.
+
+**Conclusion for now:** under these rules, schooling would help but does not evolve.
+Rule changes to promote it are left for a later milestone.

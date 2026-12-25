@@ -1,10 +1,19 @@
 import type { Snapshot } from "../model";
 
+export interface Tally {
+  readonly name: string;
+  readonly alive: number;
+  readonly count: number;
+  readonly meals: number;
+}
+
 export interface Controls {
   readonly speed: number;
   readonly paused: boolean;
-  showMeals(meals: number): void;
+  show(tallies: readonly Tally[]): void;
 }
+
+const MEAL_WORDS: Record<string, string> = { barracuda: "caught" };
 
 export function createControls(
   generations: readonly Snapshot[],
@@ -13,7 +22,7 @@ export function createControls(
   const generationPicker = element<HTMLSelectElement>("#generation");
   const speedPicker = element<HTMLSelectElement>("#speed");
   const pauseButton = element<HTMLButtonElement>("#pause");
-  const meals = element<HTMLOutputElement>("#meals");
+  const stats = element<HTMLOutputElement>("#stats");
 
   generations.forEach((snapshot, i) => {
     generationPicker.add(new Option(`Generation ${snapshot.generation}`, String(i)));
@@ -23,11 +32,18 @@ export function createControls(
     onGeneration(generations[Number(generationPicker.value)]!);
   });
 
+  let shown = "";
   const state = {
     speed: Number(speedPicker.value),
     paused: false,
-    showMeals: (count: number) => {
-      meals.value = String(count);
+    show: (tallies: readonly Tally[]) => {
+      const text = tallies
+        .map(({ name, alive, count, meals }) => {
+          const word = MEAL_WORDS[name] ?? "eaten";
+          return `${name} ${alive}/${count} alive, ${Math.floor(meals)} ${word}`;
+        })
+        .join(" · ");
+      if (text !== shown) stats.value = shown = text;
     },
   };
   speedPicker.addEventListener("change", () => {

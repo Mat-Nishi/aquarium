@@ -12,18 +12,32 @@ export function sense(
   world: WorldConfig,
 ): number[][] {
   const readyFood = food.filter(isAvailable);
-  return fish.map((self) => [
-    ...look(self, readyFood, species),
-    ...new Array<number>(SECTORS).fill(0),
+  const noThreats = new Array<number>(SECTORS).fill(0);
+  return fish.map((self) =>
+    assemble(self, fish, look(self, readyFood, species), noThreats, species, world),
+  );
+}
+
+export function assemble(
+  self: Fish,
+  group: readonly Fish[],
+  seenFood: readonly number[],
+  seenThreats: readonly number[],
+  species: Species,
+  world: WorldConfig,
+): number[] {
+  return [
+    ...seenFood,
+    ...seenThreats,
     ...look(
       self,
-      fish.filter((other) => other !== self && isAlive(other)),
+      group.filter((other) => other !== self && isAlive(other)),
       species,
     ),
     ...feelWalls(self, species, world),
-    self.energy,
+    self.energy / species.max_energy,
     self.speed / species.max_speed,
-  ]);
+  ];
 }
 
 export function look(

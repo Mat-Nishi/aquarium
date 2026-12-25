@@ -35,7 +35,7 @@ def random_fish(
         position=rng.uniform(species.radius, tank - species.radius, size=(*size, 2)),
         heading=rng.uniform(0, 2 * np.pi, size=size),
         speed=np.zeros(size),
-        energy=np.ones(size),
+        energy=np.full(size, species.max_energy),
     )
 
 
@@ -103,11 +103,16 @@ def sink(food: Food, world: WorldConfig) -> Food:
 
 
 def eat(
-    fish: Fish, food: Food, species: Species, world: WorldConfig
+    fish: Fish,
+    food: Food,
+    species: Species,
+    world: WorldConfig,
+    edible: np.ndarray | None = None,
 ) -> tuple[Fish, np.ndarray, np.ndarray]:
     offsets = fish.position[..., :, None, :] - food.position[..., None, :, :]
     distance = np.sqrt((offsets**2).sum(axis=-1))
-    possible = fish.alive[..., :, None] & food.available[..., None, :]
+    edible = food.available if edible is None else edible
+    possible = fish.alive[..., :, None] & edible[..., None, :]
     distance = np.where(possible, distance, np.inf)
 
     fish_index = np.arange(distance.shape[-2])[:, None]
@@ -115,13 +120,20 @@ def eat(
     caught = nearest & (distance <= species.radius + world.food.radius)
 
     meals = caught.sum(axis=-1)
-    energy = np.minimum(fish.energy + meals * world.food.energy, 1.0)
+    energy = np.minimum(fish.energy + meals * world.food.energy, species.max_energy)
     return replace(fish, energy=energy), caught.any(axis=-2), meals
 
 
-def regrow(food: Food, gone: np.ndarray, spawn_x: np.ndarray, world: WorldConfig) -> Food:
-    surface = np.stack([spawn_x, np.zeros_like(spawn_x)], axis=-1)
+def regrow(
+    food: Food,
+    gone: np.ndarray,
+    spawn_x: np.ndarray,
+    world: WorldConfig,
+    spawn_y: np.ndarray | None = None,
+) -> Food:
+    spawn_y = np.zeros_like(spawn_x) if spawn_y is None else spawn_y
+    spawned = np.stack([spawn_x, spawn_y], axis=-1)
     return Food(
-        position=np.where(gone[..., None], surface, food.position),
+        position=np.where(gone[..., None], spawned, food.position),
         age=np.where(gone, -world.food.regrow_time, food.age),
     )

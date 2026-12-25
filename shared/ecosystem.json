@@ -1,0 +1,13 @@
+{
+  "food_appears": "anywhere",
+  "pellets": {
+    "count": 20,
+    "max_energy": 5,
+    "energy_scale": 2.9
+  },
+  "carcass": {
+    "energy_per_mass": 0.001,
+    "sink_speed": 30,
+    "lifetime": 60
+  }
+}

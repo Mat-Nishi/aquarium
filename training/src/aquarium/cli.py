@@ -3,10 +3,12 @@ import json
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
-from aquarium.config import load_species, load_world_config
+from aquarium.coevolution import CoevolutionRun, coevolve
+from aquarium.config import load_ecosystem_rules, load_species, load_world_config
+from aquarium.ecosystem_evaluation import ecosystem_champions, run_counts, swap_tests
 from aquarium.evaluation import champions, compare, latest_checkpoint
 from aquarium.evolution import Trials
-from aquarium.export import export_model
+from aquarium.export import export_ecosystem, export_model, is_ecosystem_run
 from aquarium.training import Generation, Run, train
 
 
@@ -35,8 +37,27 @@ def main() -> None:
     )
     export_parser.add_argument("--fish", type=int, default=20)
 
+    coevolve_parser = commands.add_parser("coevolve", help="evolve every species together")
+    coevolve_parser.add_argument("folder", type=Path)
+    coevolve_parser.add_argument("--generations", type=int, default=CoevolutionRun.generations)
+    coevolve_parser.add_argument("--seed", type=int, default=CoevolutionRun.seed)
+    coevolve_parser.add_argument("--workers", type=int, default=4)
+
+    ecosystem_parser = commands.add_parser(
+        "evaluate-ecosystem", help="test each evolved species against random brains"
+    )
+    ecosystem_parser.add_argument("folder", type=Path)
+    ecosystem_parser.add_argument("--tanks", type=int, default=100)
+    ecosystem_parser.add_argument("--seed", type=int, default=1_000_000)
+
     args = parser.parse_args()
-    commands_by_name = {"train": run_training, "evaluate": run_evaluation, "export": run_export}
+    commands_by_name = {
+        "train": run_training,
+        "evaluate": run_evaluation,
+        "export": run_export,
+        "coevolve": run_coevolution,
+        "evaluate-ecosystem": run_ecosystem_evaluation,
+    }
     commands_by_name[args.command](args)
 
 
@@ -76,6 +97,56 @@ def run_evaluation(args: argparse.Namespace) -> None:
 
 
 def run_export(args: argparse.Namespace) -> None:
-    export_model(args.folder, args.destination, args.generations, args.fish)
+    if is_ecosystem_run(args.folder):
+        export_ecosystem(args.folder, args.destination, args.generations)
+    else:
+        export_model(args.folder, args.destination, args.generations, args.fish)
     size = args.destination.stat().st_size / 1024
     print(f"wrote {args.destination} ({size:.0f} KiB)")
+
+
+def run_coevolution(args: argparse.Namespace) -> None:
+    run = CoevolutionRun(generations=args.generations, seed=args.seed)
+    with ProcessPoolExecutor(args.workers) as executor:
+        coevolve(
+            run,
+            load_species(),
+            load_world_config(),
+            load_ecosystem_rules(),
+            args.folder,
+            executor,
+            print_species,
+        )
+
+
+def print_species(number: int, fitness: dict, seconds: float) -> None:
+    scores = "  ".join(f"{name} {values.mean():5.2f}" for name, values in fitness.items())
+    print(f"generation {number:>4}  {scores}  {seconds:5.1f}s", flush=True)
+
+
+def run_ecosystem_evaluation(args: argparse.Namespace) -> None:
+    checkpoint = latest_checkpoint(args.folder)
+    evolved = ecosystem_champions(checkpoint, run_counts(args.folder))
+    reports = swap_tests(
+        evolved,
+        load_species(),
+        load_world_config(),
+        load_ecosystem_rules(),
+        args.tanks,
+        Trials().steps,
+        args.seed,
+    )
+
+    print(f"{checkpoint.name}, {args.tanks} unseen tanks\n")
+    names = list(evolved)
+    print(
+        f"{'line-up':<18}"
+        + "".join(f"{name + ' meals':>17}" for name in names)
+        + f"{'neighbours':>12}{'fallen food':>13}{'minnow depth':>14}"
+    )
+    for label, report in reports.items():
+        cells = "".join(f"{report.meals[n]:>9.2f} ({report.survival[n]:>4.0%})" for n in names)
+        print(
+            f"{label:<18}{cells}{report.neighbours:>12.2f}{report.fallen_food:>13.1f}"
+            f"{report.minnow_depth:>14.0f}"
+        )

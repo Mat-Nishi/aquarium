@@ -1,16 +1,27 @@
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
 
 from aquarium.brain import forward, random_genomes
-from aquarium.config import SHARED_DIR, load_species, load_world_config
+from aquarium.config import SHARED_DIR, load_ecosystem_rules, load_species, load_world_config
+from aquarium.ecosystem import (
+    Carcasses,
+    Spawn,
+    Tank,
+    random_spawn,
+    random_tank,
+    sense_ecosystem,
+    step_ecosystem,
+)
 from aquarium.sensors import sense
 from aquarium.simulation import FISH_BRAIN
 from aquarium.world import Fish, Food, random_spawn_x, step
 
 GOLDEN_DIR = SHARED_DIR / "golden"
 RUN_STEPS = 100
+ECOSYSTEM = {"minnow": 6, "barracuda": 2, "catfish": 2}
 
 
 def make_golden() -> dict[str, dict]:
@@ -20,6 +31,8 @@ def make_golden() -> dict[str, dict]:
         "sensors": sensors_case(rng),
         "step": step_case(rng),
         "run": run_case(rng),
+        "ecosystem_step": ecosystem_step_case(rng),
+        "ecosystem_run": ecosystem_run_case(rng),
     }
 
 
@@ -88,6 +101,130 @@ def run_case(rng: np.random.Generator) -> dict:
     }
 
 
+def ecosystem_step_case(rng: np.random.Generator) -> dict:
+    tank = eventful_tank(rng)
+    actions = {name: rng.uniform(-1, 1, size=(count, 2)) * 0.2 for name, count in ECOSYSTEM.items()}
+    spawn = random_spawn((), WORLD, RULES, rng)
+    rolls = {"minnow": rng.random(ECOSYSTEM["minnow"])}
+    after, meals = step_ecosystem(tank, actions, spawn, rolls, SPECIES, WORLD, RULES)
+    return {
+        "tank": tank_to_json(tank),
+        "senses": {
+            name: value.tolist() for name, value in sense_ecosystem(tank, SPECIES, WORLD).items()
+        },
+        "actions": {name: value.tolist() for name, value in actions.items()},
+        "spawn": spawn_to_json(spawn),
+        "rolls": {name: value.tolist() for name, value in rolls.items()},
+        "after": {
+            "tank": tank_to_json(after),
+            "meals": {name: value.tolist() for name, value in meals.items()},
+        },
+    }
+
+
+def ecosystem_run_case(rng: np.random.Generator) -> dict:
+    tank = random_tank((), ECOSYSTEM, SPECIES, WORLD, RULES, rng)
+    corner = {
+        name: replace(fish, position=fish.position * 0.3 + [100, 100])
+        for name, fish in tank.fish.items()
+        if name != "catfish"
+    }
+    catfish = replace(tank.fish["catfish"], energy=np.array([0.03, 1.0]))
+    tank = replace(tank, fish={**tank.fish, **corner, "catfish": catfish})
+    genomes = {
+        name: random_genomes(FISH_BRAIN, (count,), rng) * 3 for name, count in ECOSYSTEM.items()
+    }
+    start = tank
+    spawns, rolls = [], []
+    meals = {name: np.zeros(count) for name, count in ECOSYSTEM.items()}
+    for _ in range(RUN_STEPS):
+        senses = sense_ecosystem(tank, SPECIES, WORLD)
+        actions = {name: forward(FISH_BRAIN, genomes[name], senses[name]) for name in ECOSYSTEM}
+        spawn = random_spawn((), WORLD, RULES, rng)
+        roll = {"minnow": rng.random(ECOSYSTEM["minnow"])}
+        tank, eaten = step_ecosystem(tank, actions, spawn, roll, SPECIES, WORLD, RULES)
+        spawns.append(spawn_to_json(spawn))
+        rolls.append({name: value.tolist() for name, value in roll.items()})
+        for name in ECOSYSTEM:
+            meals[name] += eaten[name]
+    return {
+        "genomes": {name: value.tolist() for name, value in genomes.items()},
+        "tank": tank_to_json(start),
+        "spawns": spawns,
+        "rolls": rolls,
+        "after": {
+            "tank": tank_to_json(tank),
+            "meals": {name: value.tolist() for name, value in meals.items()},
+        },
+    }
+
+
+def eventful_tank(rng: np.random.Generator) -> Tank:
+    tank = random_tank((), ECOSYSTEM, SPECIES, WORLD, RULES, rng)
+    floor = WORLD.height - WORLD.food.radius
+    minnows = tank.fish["minnow"]
+    position = minnows.position.copy()
+    position[1:3] = position[0] + [[3, 0], [0, -3]]
+    position[3] = [700, 400]
+    position[4] = [690, 395]
+    minnows = replace(minnows, position=position, energy=np.array([0.4, 0.5, 0.95, 0.6, 0.7, 0.0]))
+    barracudas = replace(
+        tank.fish["barracuda"],
+        position=np.array([[712, 400], [1200, 300]]),
+        energy=np.array([2.0, 1.5]),
+    )
+    catfish = replace(
+        tank.fish["catfish"],
+        position=np.array([[400, 600], [1000, WORLD.height - 12]]),
+        energy=np.array([1e-6, 0.3]),
+    )
+    food_position = tank.food.position.copy()
+    food_age = tank.food.age.copy()
+    pellets = tank.pellets.copy()
+    food_position[0], food_age[0], pellets[0] = position[0], 5.0, 2.0
+    food_position[1], food_age[1], pellets[1] = [1010, floor], 20.0, 0.4
+    food_age[2] = WORLD.food.lifetime - 0.01
+    carcasses = dict(tank.carcasses)
+    dead = carcasses["minnow"]
+    carcasses["minnow"] = Carcasses(
+        np.where(np.arange(6)[:, None] == 5, [990, WORLD.height - MINNOW.radius], dead.position),
+        np.where(np.arange(6) == 5, 0.51, dead.energy),
+        np.where(np.arange(6) == 5, 10.0, dead.age),
+    )
+    return Tank(
+        {"minnow": minnows, "barracuda": barracudas, "catfish": catfish},
+        Food(food_position, food_age),
+        pellets,
+        {"barracuda": np.array([0.0, 0.5])},
+        carcasses,
+    )
+
+
+def tank_to_json(tank: Tank) -> dict:
+    return {
+        "fish": {name: fish_to_json(fish) for name, fish in tank.fish.items()},
+        "food": food_to_json(tank.food),
+        "pellets": tank.pellets.tolist(),
+        "cooldown": {name: value.tolist() for name, value in tank.cooldown.items()},
+        "carcasses": {
+            name: [
+                {"x": x, "y": y, "energy": energy, "age": age}
+                for (x, y), energy, age in zip(
+                    dead.position.tolist(), dead.energy.tolist(), dead.age.tolist(), strict=True
+                )
+            ]
+            for name, dead in tank.carcasses.items()
+        },
+    }
+
+
+def spawn_to_json(spawn: Spawn) -> list[dict]:
+    return [
+        {"x": x, "y": y, "energy": energy}
+        for (x, y), energy in zip(spawn.position.tolist(), spawn.energy.tolist(), strict=True)
+    ]
+
+
 def crowded_corner(rng: np.random.Generator) -> tuple[Fish, Food]:
     fish_count = 10
     fish = Fish(
@@ -124,4 +261,6 @@ def food_to_json(food: Food) -> list[dict]:
 
 
 WORLD = load_world_config()
-MINNOW = load_species()["minnow"]
+SPECIES = load_species()
+RULES = load_ecosystem_rules()
+MINNOW = SPECIES["minnow"]
