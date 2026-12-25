@@ -91,7 +91,15 @@ def swim(fish: Fish, actions: np.ndarray, species: Species, world: WorldConfig) 
 
 def burn_energy(fish: Fish, species: Species, world: WorldConfig) -> Fish:
     effort = (fish.speed / species.max_speed) ** 2
-    cost = (species.resting_cost + species.swimming_cost * effort) * world.time_step
+    floor = world.height - species.radius
+    height = np.clip((floor - fish.position[..., 1]) / (floor - species.radius), 0, 1)
+    tilt = np.sin(fish.heading) ** 2
+    cost = (
+        species.resting_cost
+        + species.swimming_cost * effort
+        + species.height_cost * height**2
+        + species.tilt_cost * tilt
+    ) * world.time_step
     return replace(fish, energy=np.maximum(fish.energy - cost, 0.0))
 
 

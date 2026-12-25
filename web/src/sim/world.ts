@@ -67,7 +67,15 @@ export function swim(
 
 export function burnEnergy(fish: Fish, species: Species, world: WorldConfig): void {
   const effort = (fish.speed / species.max_speed) ** 2;
-  const cost = (species.resting_cost + species.swimming_cost * effort) * world.time_step;
+  const floor = world.height - species.radius;
+  const height = clamp((floor - fish.y) / (floor - species.radius), 0, 1);
+  const tilt = Math.sin(fish.heading) ** 2;
+  const cost =
+    (species.resting_cost +
+      species.swimming_cost * effort +
+      species.height_cost * height ** 2 +
+      species.tilt_cost * tilt) *
+    world.time_step;
   fish.energy = Math.max(fish.energy - cost, 0);
 }
 

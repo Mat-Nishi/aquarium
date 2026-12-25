@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import numpy as np
 import pytest
 
@@ -191,3 +193,32 @@ def test_batched_tanks_run_independently():
         np.testing.assert_allclose(moved.energy[i], alone.energy)
         np.testing.assert_allclose(drifted.position[i], alone_food.position)
         np.testing.assert_array_equal(meals[i], alone_meals)
+
+
+DWELLER = replace(SPECIES, height_cost=0.06, tilt_cost=0.03)
+
+
+def cost_at(species, y, heading=0.0):
+    fish = Fish(np.array([[500.0, y]]), np.array([heading]), np.zeros(1), np.ones(1))
+    return (1 - burn_energy(fish, species, WORLD).energy[0]) / WORLD.time_step
+
+
+def test_height_costs_nothing_on_the_floor_and_most_at_the_top():
+    floor = WORLD.height - DWELLER.radius
+    middle = (floor + DWELLER.radius) / 2
+
+    assert cost_at(DWELLER, floor) == pytest.approx(DWELLER.resting_cost)
+    assert cost_at(DWELLER, DWELLER.radius) == pytest.approx(DWELLER.resting_cost + 0.06)
+    assert cost_at(DWELLER, middle) == pytest.approx(DWELLER.resting_cost + 0.06 / 4)
+
+
+def test_facing_up_or_down_costs_more_than_swimming_level():
+    floor = WORLD.height - DWELLER.radius
+
+    assert cost_at(DWELLER, floor, np.pi) == pytest.approx(DWELLER.resting_cost)
+    assert cost_at(DWELLER, floor, np.pi / 2) == pytest.approx(DWELLER.resting_cost + 0.03)
+    assert cost_at(DWELLER, floor, -np.pi / 4) == pytest.approx(DWELLER.resting_cost + 0.015)
+
+
+def test_species_without_these_costs_pay_the_same_everywhere():
+    assert cost_at(SPECIES, SPECIES.radius, np.pi / 2) == pytest.approx(SPECIES.resting_cost)

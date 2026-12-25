@@ -39,6 +39,8 @@ class Species:
     confusion: float = 0.0
     confusion_radius: float = 0.0
     max_energy: float = 1.0
+    height_cost: float = 0.0
+    tilt_cost: float = 0.0
 
 
 @dataclass(frozen=True)

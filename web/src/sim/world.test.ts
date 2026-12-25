@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { SPECIES_DEFAULTS, type Species, type WorldConfig } from "./config";
 import { feelWalls } from "./sensors";
-import { type Fish, type Food, eat, step } from "./world";
+import { type Fish, type Food, burnEnergy, eat, step } from "./world";
 
 const world: WorldConfig = {
   width: 1000,
@@ -49,4 +49,31 @@ test("food expires when its age reaches the lifetime exactly", () => {
 
 test("a wall alongside the fish is not felt ahead", () => {
   expect(feelWalls(fishAt(10, 10), species, world)).toEqual([1, 0, 0]);
+});
+
+const dweller: Species = { ...species, height_cost: 0.06, tilt_cost: 0.03 };
+const floor = world.height - dweller.radius;
+
+function costAt(body: Species, y: number, heading = 0): number {
+  const fish = { ...fishAt(500, y, heading), energy: 1 };
+  burnEnergy(fish, body, world);
+  return (1 - fish.energy) / world.time_step;
+}
+
+test("height costs nothing on the floor and most at the top", () => {
+  expect(costAt(dweller, floor)).toBeCloseTo(dweller.resting_cost, 12);
+  expect(costAt(dweller, dweller.radius)).toBeCloseTo(dweller.resting_cost + 0.06, 12);
+  expect(costAt(dweller, (floor + dweller.radius) / 2)).toBeCloseTo(
+    dweller.resting_cost + 0.015,
+    12,
+  );
+});
+
+test("facing up or down costs more than swimming level", () => {
+  expect(costAt(dweller, floor, Math.PI)).toBeCloseTo(dweller.resting_cost, 12);
+  expect(costAt(dweller, floor, Math.PI / 2)).toBeCloseTo(dweller.resting_cost + 0.03, 12);
+});
+
+test("species without these costs pay the same everywhere", () => {
+  expect(costAt(species, species.radius, Math.PI / 2)).toBeCloseTo(species.resting_cost, 12);
 });
