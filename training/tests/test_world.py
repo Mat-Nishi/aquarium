@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import numpy as np
 import pytest
 
@@ -7,6 +9,7 @@ from aquarium.world import (
     Food,
     burn_energy,
     eat,
+    limit_pitch,
     random_fish,
     random_food,
     random_spawn_x,
@@ -191,3 +194,37 @@ def test_batched_tanks_run_independently():
         np.testing.assert_allclose(moved.energy[i], alone.energy)
         np.testing.assert_allclose(drifted.position[i], alone_food.position)
         np.testing.assert_array_equal(meals[i], alone_meals)
+
+
+LEVEL = replace(SPECIES, max_pitch=0.35)
+
+
+def test_fish_without_a_tilt_limit_can_point_anywhere():
+    heading = np.array([0.0, 1.5, 3.0, -1.5, 7.0])
+
+    np.testing.assert_array_equal(limit_pitch(heading, SPECIES), heading)
+
+
+def test_a_gentle_tilt_is_kept_either_way_round():
+    heading = np.array([0.2, -0.3, np.pi - 0.2, np.pi + 0.3])
+
+    np.testing.assert_allclose(np.sin(limit_pitch(heading, LEVEL)), np.sin(heading), atol=1e-12)
+    np.testing.assert_allclose(np.cos(limit_pitch(heading, LEVEL)), np.cos(heading), atol=1e-12)
+
+
+def test_turning_past_the_tilt_limit_turns_the_fish_around():
+    climbing_right = np.array([-0.45])
+
+    turned = limit_pitch(climbing_right, LEVEL)
+
+    assert np.cos(turned[0]) < 0
+    assert np.sin(turned[0]) == pytest.approx(-np.sin(0.35))
+
+
+def test_a_level_fish_never_points_steeper_than_its_limit():
+    rng = np.random.default_rng(0)
+    fish = random_fish((50,), LEVEL, WORLD, rng)
+    for _ in range(200):
+        fish = swim(fish, rng.uniform(-1, 1, size=(50, 2)), LEVEL, WORLD)
+        pitch = np.arctan2(np.sin(fish.heading), np.abs(np.cos(fish.heading)))
+        assert np.abs(pitch).max() <= 0.35 + 1e-12
