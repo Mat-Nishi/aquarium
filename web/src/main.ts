@@ -1,17 +1,22 @@
 import { Application } from "pixi.js";
-import { loadModel } from "./model";
+import { loadModel, populations } from "./model";
 import { Scene } from "./render/scene";
-import { species, worldConfig } from "./sim/config";
-import { Tank } from "./sim/tank";
+import { ecosystemRules, species, worldConfig } from "./sim/config";
+import { EcosystemTank } from "./sim/ecosystemTank";
 import { createControls } from "./ui/controls";
 
-const FISH_COUNT = 10;
 const MAX_STEPS_PER_FRAME = 8;
 
 async function start(): Promise<void> {
-  const model = await loadModel(`${import.meta.env.BASE_URL}models/minnow.json`);
+  const model = await loadModel(`${import.meta.env.BASE_URL}models/ecosystem.json`);
   const latest = model.generations.at(-1)!;
-  const tank = new Tank(species[model.species]!, worldConfig, latest.genomes, FISH_COUNT);
+  const tank = new EcosystemTank(
+    species,
+    worldConfig,
+    ecosystemRules,
+    model.counts,
+    populations(latest),
+  );
 
   const host = document.querySelector<HTMLElement>("#tank")!;
   const app = new Application();
@@ -24,7 +29,9 @@ async function start(): Promise<void> {
   app.renderer.on("resize", fit);
   fit();
 
-  const controls = createControls(model.generations, (snapshot) => tank.restock(snapshot.genomes));
+  const controls = createControls(model.generations, (snapshot) =>
+    tank.restock(populations(snapshot)),
+  );
 
   let pending = 0;
   app.ticker.add((ticker) => {
@@ -39,7 +46,14 @@ async function start(): Promise<void> {
       pending = Math.min(pending, worldConfig.time_step);
     }
     scene.update(pending / worldConfig.time_step);
-    controls.showMeals(tank.meals);
+    controls.show(
+      Object.entries(model.counts).map(([name, count]) => ({
+        name,
+        count,
+        alive: tank.alive(name),
+        meals: tank.meals[name] ?? 0,
+      })),
+    );
   });
 }
 
