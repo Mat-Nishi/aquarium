@@ -9,7 +9,7 @@ import {
   stepEcosystem,
 } from "./ecosystem";
 import { FISH_BRAIN } from "./fishBrain";
-import { type Fish, isAlive, limitPitch } from "./world";
+import { type Fish, isAlive } from "./world";
 
 export type Random = () => number;
 export type Populations = Readonly<Record<string, readonly (readonly number[])[]>>;
@@ -134,12 +134,11 @@ export class EcosystemTank {
   }
 
   private newFish(name: string): Fish {
-    const body = this.species[name]!;
-    const { radius, max_energy } = body;
+    const { radius, max_energy } = this.species[name]!;
     return {
       x: this.between(radius, this.world.width - radius),
       y: this.between(radius, this.world.height - radius),
-      heading: limitPitch(this.between(0, 2 * Math.PI), body),
+      heading: this.between(0, 2 * Math.PI),
       speed: 0,
       energy: max_energy,
     };

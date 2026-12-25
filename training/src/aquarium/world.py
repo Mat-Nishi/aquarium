@@ -33,7 +33,7 @@ def random_fish(
     tank = np.array([world.width, world.height])
     return Fish(
         position=rng.uniform(species.radius, tank - species.radius, size=(*size, 2)),
-        heading=limit_pitch(rng.uniform(0, 2 * np.pi, size=size), species),
+        heading=rng.uniform(0, 2 * np.pi, size=size),
         speed=np.zeros(size),
         energy=np.full(size, species.max_energy),
     )
@@ -72,7 +72,7 @@ def swim(fish: Fish, actions: np.ndarray, species: Species, world: WorldConfig) 
     turn, thrust = actions[..., 0], actions[..., 1]
     throttle = (thrust + 1) / 2
 
-    heading = limit_pitch(fish.heading + turn * species.turn_rate * world.time_step, species)
+    heading = fish.heading + turn * species.turn_rate * world.time_step
     target_speed = throttle * species.max_speed
     speed = fish.speed + (target_speed - fish.speed) * species.drag * world.time_step
 
@@ -87,16 +87,6 @@ def swim(fish: Fish, actions: np.ndarray, species: Species, world: WorldConfig) 
         heading=np.where(fish.alive, heading, fish.heading),
         speed=np.where(fish.alive, speed, 0.0),
     )
-
-
-def limit_pitch(heading: np.ndarray, species: Species) -> np.ndarray:
-    if species.max_pitch >= np.pi / 2:
-        return heading
-    facing_right = np.cos(heading) >= 0
-    pitch = np.arctan2(np.sin(heading), np.abs(np.cos(heading)))
-    facing_right ^= np.abs(pitch) > species.max_pitch
-    pitch = np.clip(pitch, -species.max_pitch, species.max_pitch)
-    return np.where(facing_right, pitch, np.pi - pitch)
 
 
 def burn_energy(fish: Fish, species: Species, world: WorldConfig) -> Fish:

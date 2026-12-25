@@ -35,7 +35,6 @@
     "swimming_cost": 0.02,
     "vision_angle": 6.283185307179586,
     "vision_range": 90,
-    "max_pitch": 0.35,
     "eats": "fallen_food"
   }
 }
