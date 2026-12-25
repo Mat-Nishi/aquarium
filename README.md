@@ -6,8 +6,22 @@ and evolution has to work out the rest.
 
 **[Try the live demo](https://aquarium.nishisys.dev)**
 
-> **Status:** early development. The project skeleton is in place and the
-> simulation is being built.
+> **Status:** three species evolve together and run live in the browser. Next:
+> visual polish and a brain inspector.
+
+## The tank
+
+| Species | Eats | Body and senses |
+| --- | --- | --- |
+| Minnow | Sinking pellets | Small and agile, wide but short vision |
+| Barracuda | Minnows | Fast with wide turns, narrow but long vision |
+| Catfish | Food and carcasses on the floor | Slow and cheap to run, short all-round vision |
+
+Every species evolves its own population, scored against the others. Evolved fish
+of every species clearly beat random brains. A minnow in a group is harder for a
+barracuda to catch, and a scripted school does survive better, but schooling has
+not evolved yet. The [experiment log](docs/experiments.md) covers each run,
+including the ones that failed.
 
 ## How it works
 
@@ -28,7 +42,7 @@ viewer that runs the simulation live. Both sides read the same constants from
 - [x] Tank physics and fish senses
 - [x] Minnows that evolve to find food
 - [x] Live browser demo
-- [ ] Predators and bottom feeders that evolve together
+- [x] Predators and bottom feeders that evolve together
 - [ ] Brain inspector and generation slider
 - [ ] Reinforcement learning, compared with evolution
 
@@ -45,6 +59,9 @@ pip install -e ".[dev]"
 ruff check . && ruff format --check . && pytest
 aquarium train runs/minnow       # evolve minnows for 200 generations
 aquarium evaluate runs/minnow    # compare them with baselines on unseen tanks
+aquarium coevolve runs/ecosystem            # evolve all three species together
+aquarium evaluate-ecosystem runs/ecosystem  # test each species against random brains
+aquarium export runs/ecosystem ../web/public/models/ecosystem.json
 
 # Viewer
 cd web
