@@ -238,3 +238,27 @@ confusion effect. A school is also easier to find, so the gain is moderate.
 - Minnows pay 40% less energy at rest and 20% more at full speed.
 - Minnows are scored on survival alone. With plentiful food, the meals count mostly
   measured how much energy a minnow burned, which rewarded swimming fast.
+
+## Third ecosystem run
+
+**Setup:** the rule changes above: one attack per barracuda per step, barracudas store 3
+energy, 20 pellets with shareable random energy, cheaper resting for minnows, and
+minnows scored on survival alone.
+
+| Species | Evolved | Random brains |
+| --- | ---: | ---: |
+| Minnows, time alive | 39% | 16% |
+| Barracudas, minnows caught | 2.75 | 0.17 |
+| Catfish, meals | 2.77 | 0.37 |
+
+Every species learned. Barracudas improved fast at first and the minnows' average score
+fell from 2.3 to 1.5 by generation 40, then the minnows slowly recovered to 1.95 and were
+still improving at generation 200.
+
+**Still no schooling:** 0.03 neighbours on average, the same as random minnows. Evolved
+minnows escaping alone stay alive 39% of the time, more than the scripted tight school
+(36%), which did not dodge. Solo escape is a strong strategy that evolution finds first,
+and moving towards other minnows only pays once they move towards you too.
+
+**Conclusion for now:** under these rules, schooling would help but does not evolve.
+Rule changes to promote it are left for a later milestone.
