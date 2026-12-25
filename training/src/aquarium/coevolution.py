@@ -25,8 +25,10 @@ class Ecosystem:
     populations: dict[str, int] = field(
         default_factory=lambda: {"minnow": 200, "barracuda": 60, "catfish": 60}
     )
-    meal_weights: dict[str, float] = field(default_factory=lambda: {"minnow": 0.0})
-    survival_weights: dict[str, float] = field(default_factory=lambda: {"minnow": 5.0})
+    meal_weights: dict[str, float] = field(default_factory=lambda: {"minnow": 0.0, "catfish": 0.0})
+    survival_weights: dict[str, float] = field(
+        default_factory=lambda: {"minnow": 5.0, "catfish": 5.0}
+    )
     repeats: int = 8
     steps: int = 1500
     tanks_per_batch: int = 20

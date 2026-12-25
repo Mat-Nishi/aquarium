@@ -104,3 +104,12 @@ def test_species_without_meal_weight_are_scored_on_survival_alone():
 
     assert fitness["minnow"].min() >= 0
     assert fitness["minnow"].max() <= 1
+
+
+def test_minnows_and_catfish_are_scored_on_survival_by_default():
+    ecosystem = Ecosystem()
+
+    for name in ("minnow", "catfish"):
+        assert ecosystem.meal_weights[name] == 0
+        assert ecosystem.survival_weights[name] > 0
+    assert "barracuda" not in ecosystem.meal_weights
