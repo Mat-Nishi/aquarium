@@ -28,6 +28,9 @@ async function start(): Promise<void> {
     autoDensity: true,
   });
   host.appendChild(app.canvas);
+  new ResizeObserver(() => app.resize()).observe(host);
+  app.canvas.style.touchAction = "manipulation";
+  app.renderer.events.autoPreventDefault = false;
 
   const scene = new Scene(tank, worldConfig, app.renderer);
   app.stage.addChild(scene.root);
