@@ -20,7 +20,13 @@ async function start(): Promise<void> {
 
   const host = document.querySelector<HTMLElement>("#tank")!;
   const app = new Application();
-  await app.init({ resizeTo: host, backgroundAlpha: 0, antialias: true });
+  await app.init({
+    resizeTo: host,
+    backgroundAlpha: 0,
+    antialias: true,
+    resolution: Math.min(window.devicePixelRatio, 2),
+    autoDensity: true,
+  });
   host.appendChild(app.canvas);
 
   const scene = new Scene(tank, worldConfig);
