@@ -290,3 +290,78 @@ can only eat what it has burned. Pushing into the floor at full thrust burned en
 without moving, which made room for more meals, so the old score rewarded it. Without
 it, catfish rest and eat what they need. This is the same flaw that led to scoring
 minnows on survival alone.
+
+## Height and tilt costs
+
+**Problem:** with the tilt limit, catfish stayed at the height they spawned at and
+barely moved sideways.
+
+**Change:** the tilt limit is gone. Instead, catfish pay extra energy for swimming
+high, $0.06 \cdot height^2$ per second (0 on the floor, 1 at the top), and for
+pointing up or down, $0.03 \cdot \sin^2(heading)$. Pellets also sink twice as fast
+(30 instead of 15), so more of them reach the floor.
+
+Scored on meals and survival, catfish went back to pushing into the floor, facing
+down about half the time: the meals score still rewarded burning energy. Scored on
+survival alone, they pushed less, but most never learned to dive:
+
+| Catfish | Meals and survival | Survival alone |
+| --- | ---: | ---: |
+| Near the floor | – | 26% |
+| On the floor facing down | 50% | 16% |
+| Time alive | – | 41% (random brains: 35%) |
+
+Faster pellets also cut minnows to 22% time alive.
+
+**Scripted catfish** against the same opponents show what was possible:
+
+| Scripted catfish | Time alive |
+| --- | ---: |
+| Rest where they spawn | 36% |
+| Dive, then rest | 76% |
+| Dive, then forage along the floor | 83% |
+
+## Senses for depth and direction
+
+**Problem:** diving pays off, but catfish only see walls within 90 units. In
+mid-water nothing in their inputs told them how high they were.
+
+**First attempt, a depth sense:** a new input gives the height above the floor.
+Pellets also got their own sinking speeds, from 15 to 30, averaging 25.
+
+| Species | Evolved | Random brains |
+| --- | ---: | ---: |
+| Minnows, time alive | 29% | 14% |
+| Barracudas, minnows caught | 2.98 | 0.58 |
+| Catfish, time alive | 41% | 34% |
+
+Minnows recovered thanks to the slower pellets, but catfish did not improve: their
+training score barely moved in 200 generations. Every input is measured from the
+fish's own point of view, so **no fish knew which way it was facing**. Depth says
+how high a catfish is, not which way to turn to go lower, and a brain without
+memory cannot work that out from depth changing over time.
+
+**Second attempt, a sense of down:** two more inputs give the sine and cosine of
+the heading, so a fish knows which way down is from any direction. Brains now have
+23 inputs.
+
+| Species | Evolved | Random brains | Depth sense only |
+| --- | ---: | ---: | ---: |
+| Minnows, time alive | 27% | 15% | 29% |
+| Barracudas, minnows caught | 2.90 | 1.07 | 2.98 |
+| Catfish, time alive | **82%** | 38% | 41% |
+| Catfish, meals | **7.93** | 0.79 | 2.32 |
+
+| Catfish, share of time | Sense of down | Depth sense only |
+| --- | ---: | ---: |
+| Near the floor | 81% | 46% |
+| On the floor facing down | 32% | 36% |
+| Sideways speed, of 60 | 28 | 12 |
+
+Catfish now dive early and forage along the floor, as well as the best scripted
+catfish. Minnows also kept closer together than in any earlier run, with 0.53
+neighbours on average against at most 0.13 before.
+
+**Still open:** on the floor, catfish often point 45° to 90° down at full thrust
+and slide along it. The best catfish already survive every tank, so the extra
+energy this costs never lowers their score. See the [to-do list](todo.md).

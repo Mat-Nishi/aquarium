@@ -7,7 +7,8 @@ and evolution has to work out the rest.
 **[Try the live demo](https://aquarium.nishisys.dev)**
 
 > **Status:** three species evolve together and run live in the browser. Next:
-> visual polish and a brain inspector.
+> visual polish and a brain inspector. Behaviours still to improve are on the
+> [to-do list](docs/todo.md).
 
 ## The tank
 
@@ -18,10 +19,12 @@ and evolution has to work out the rest.
 | Catfish | Food and carcasses on the floor | Slow and cheap to run, short all-round vision |
 
 Every species evolves its own population, scored against the others. Evolved fish
-of every species clearly beat random brains. A minnow in a group is harder for a
-barracuda to catch, and a scripted school does survive better, but schooling has
-not evolved yet. The [experiment log](docs/experiments.md) covers each run,
-including the ones that failed.
+of every species clearly beat random brains. Catfish learned to dive early and
+forage along the floor once they could sense their depth and which way is down.
+A minnow in a group is harder for a barracuda to catch, and a scripted school does
+survive better, but schooling has not evolved yet. The
+[experiment log](docs/experiments.md) covers each run, including the ones that
+failed.
 
 ## How it works
 
@@ -34,7 +37,7 @@ viewer that runs the simulation live. Both sides read the same constants from
 | `shared/` | Constants used by both the trainer and the viewer |
 | `training/` | Python simulation and evolution |
 | `web/` | TypeScript viewer |
-| `docs/` | [Experiment results](docs/experiments.md) |
+| `docs/` | [Experiment results](docs/experiments.md) and the [to-do list](docs/todo.md) |
 
 ## Roadmap
 
