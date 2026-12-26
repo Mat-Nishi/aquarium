@@ -24,6 +24,7 @@ export function createControls(
   const shown = element<HTMLOutputElement>("#generation-shown");
   const speeds = [...document.querySelectorAll<HTMLButtonElement>("[data-speed]")];
   const pauseButton = element<HTMLButtonElement>("#pause");
+  const badge = element<HTMLElement>("#paused-badge");
   const stats = element<HTMLElement>("#stats");
 
   slider.max = String(generations.length - 1);
@@ -68,6 +69,26 @@ export function createControls(
   pauseButton.addEventListener("click", () => {
     state.paused = !state.paused;
     pauseButton.textContent = state.paused ? "Play" : "Pause";
+    badge.hidden = !state.paused;
   });
+  createMenu();
   return state;
+}
+
+function createMenu(): void {
+  const menu = element<HTMLElement>(".menu");
+  const toggle = element<HTMLButtonElement>("#menu-toggle");
+  const panel = element<HTMLElement>("#menu-panel");
+  const setOpen = (open: boolean) => {
+    menu.classList.toggle("open", open);
+    toggle.setAttribute("aria-expanded", String(open));
+    panel.inert = !open;
+  };
+  toggle.addEventListener("click", () => setOpen(!menu.classList.contains("open")));
+  document.addEventListener("pointerdown", (event) => {
+    if (!menu.contains(event.target as Node)) setOpen(false);
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") setOpen(false);
+  });
 }
