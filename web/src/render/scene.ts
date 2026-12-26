@@ -1,66 +1,63 @@
-import { Container, Graphics } from "pixi.js";
+import { Container, Graphics, type Renderer, type Sprite } from "pixi.js";
 import type { WorldConfig } from "../sim/config";
 import type { EcosystemTank } from "../sim/ecosystemTank";
 import { isAlive, isAvailable } from "../sim/world";
+import { carcassSprite, type FishArt, FishSprite, lookOf, paintFish, vary } from "./fishArt";
+import { hash, seeded } from "./random";
 
 const WATER = 0x0b4f71;
 const FLOOR = 0x5c4a32;
-const EYE = 0x10202a;
 const FOOD = 0xe8b04a;
-
-interface Look {
-  body: number;
-  length: number;
-  height: number;
-  whiskers?: boolean;
-}
-
-const LOOKS: Record<string, Look> = {
-  minnow: { body: 0xc9dde8, length: 1.6, height: 0.75 },
-  barracuda: { body: 0x7f9a8c, length: 2.6, height: 0.5 },
-  catfish: { body: 0x9a7b55, length: 1.7, height: 0.85, whiskers: true },
-};
-const FALLBACK: Look = { body: 0xd0d0d0, length: 1.6, height: 0.75 };
+const FOOD_GLOW = 0xfff1c4;
 
 export class Scene {
   readonly root = new Container();
-  private readonly fish: Record<string, Graphics[]> = {};
-  private readonly carcasses: Record<string, Graphics[]> = {};
+  private readonly fish: Record<string, FishSprite[]> = {};
+  private readonly carcasses: Record<string, Sprite[]> = {};
   private readonly food = new Graphics();
 
   constructor(
     private readonly tank: EcosystemTank,
-    world: WorldConfig,
+    private readonly config: WorldConfig,
+    renderer: Renderer,
   ) {
     const water = new Graphics()
-      .rect(0, 0, world.width, world.height)
+      .rect(0, 0, config.width, config.height)
       .fill(WATER)
-      .rect(0, world.height - 12, world.width, 12)
+      .rect(0, config.height - 12, config.width, 12)
       .fill(FLOOR);
-    this.root.addChild(water);
-    for (const [name, carcasses] of Object.entries(tank.state.carcasses)) {
-      const radius = tank.species[name]!.radius;
-      this.carcasses[name] = carcasses.map(() => drawFish(radius, LOOKS[name] ?? FALLBACK));
-      this.root.addChild(...this.carcasses[name]);
-    }
-    this.root.addChild(this.food);
+    const fishLayer = new Container();
+    const carcassLayer = new Container();
+    const arts: Record<string, FishArt> = {};
     for (const [name, fish] of Object.entries(tank.state.fish)) {
-      const radius = tank.species[name]!.radius;
-      this.fish[name] = fish.map(() => drawFish(radius, LOOKS[name] ?? FALLBACK));
-      this.root.addChild(...this.fish[name]);
+      const art = (arts[name] = paintFish(renderer, tank.species[name]!.radius, lookOf(name)));
+      const looks = seeded(hash(name));
+      this.fish[name] = fish.map(() => {
+        const sprite = new FishSprite(art, vary(looks), looks);
+        fishLayer.addChild(sprite.view);
+        return sprite;
+      });
     }
+    for (const [name, carcasses] of Object.entries(tank.state.carcasses)) {
+      this.carcasses[name] = carcasses.map(() => carcassSprite(arts[name]!));
+      carcassLayer.addChild(...this.carcasses[name]);
+    }
+    this.root.addChild(water, carcassLayer, this.food, fishLayer);
   }
 
-  update(blend: number): void {
+  update(blend: number, simulated: number): void {
     for (const [name, fish] of Object.entries(this.tank.state.fish)) {
+      const body = this.tank.species[name]!;
       fish.forEach((one, i) => {
         const sprite = this.fish[name]![i]!;
         const before = this.tank.previous[name]![i]!;
-        const heading = mix(before.heading, one.heading, blend);
-        sprite.visible = isAlive(one);
-        sprite.position.set(mix(before.x, one.x, blend), mix(before.y, one.y, blend));
-        sprite.rotation = heading;
-        sprite.scale.y = Math.cos(heading) < 0 ? -1 : 1;
+        sprite.view.visible = isAlive(one);
+        sprite.swim(one.speed / body.max_speed, simulated);
+        sprite.place(
+          mix(before.x, one.x, blend),
+          mix(before.y, one.y, blend),
+          mix(before.heading, one.heading, blend),
+        );
       });
     }
 
@@ -71,7 +68,7 @@ export class Scene {
         sprite.visible = carcass.energy > 0;
         sprite.position.set(carcass.x, carcass.y);
         sprite.scale.y = -1;
-        sprite.alpha = 0.6 * (1 - carcass.age / lifetime);
+        sprite.alpha = 0.7 * (1 - carcass.age / lifetime);
       });
     }
 
@@ -83,34 +80,22 @@ export class Scene {
       this.food.circle(pellet.x, pellet.y, radius * (0.6 + 0.5 * Math.sqrt(energy)));
     });
     this.food.fill(FOOD);
+    this.tank.state.food.forEach((pellet) => {
+      if (isAvailable(pellet))
+        this.food.circle(pellet.x - radius * 0.3, pellet.y - radius * 0.3, radius * 0.35);
+    });
+    this.food.fill({ color: FOOD_GLOW, alpha: 0.7 });
   }
 
-  fit(width: number, height: number, world: WorldConfig): void {
-    const scale = Math.min(width / world.width, height / world.height);
+  fit(width: number, height: number): void {
+    const { config } = this;
+    const scale = Math.min(width / config.width, height / config.height);
     this.root.scale.set(scale);
-    this.root.position.set((width - world.width * scale) / 2, (height - world.height * scale) / 2);
+    this.root.position.set(
+      (width - config.width * scale) / 2,
+      (height - config.height * scale) / 2,
+    );
   }
-}
-
-function drawFish(radius: number, look: Look): Graphics {
-  const half = radius * look.length;
-  const tall = radius * look.height;
-  const fish = new Graphics()
-    .poly([-half * 0.75, 0, -half * 1.4, -tall, -half * 1.4, tall])
-    .fill(look.body)
-    .ellipse(0, 0, half, tall)
-    .fill(look.body)
-    .circle(half * 0.55, -tall * 0.3, radius * 0.18)
-    .fill(EYE);
-  if (look.whiskers) {
-    fish
-      .moveTo(half * 0.9, tall * 0.2)
-      .lineTo(half * 1.4, tall * 0.7)
-      .moveTo(half * 0.9, tall * 0.2)
-      .lineTo(half * 1.5, tall * 0.1)
-      .stroke({ width: 1.5, color: look.body });
-  }
-  return fish;
 }
 
 function mix(from: number, to: number, blend: number): number {
