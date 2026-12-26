@@ -1,4 +1,5 @@
 import type { Snapshot } from "../model";
+import { element } from "./dom";
 
 export interface Tally {
   readonly name: string;
@@ -19,45 +20,54 @@ export function createControls(
   generations: readonly Snapshot[],
   onGeneration: (snapshot: Snapshot) => void,
 ): Controls {
-  const generationPicker = element<HTMLSelectElement>("#generation");
-  const speedPicker = element<HTMLSelectElement>("#speed");
+  const slider = element<HTMLInputElement>("#generation");
+  const shown = element<HTMLOutputElement>("#generation-shown");
+  const speeds = [...document.querySelectorAll<HTMLButtonElement>("[data-speed]")];
   const pauseButton = element<HTMLButtonElement>("#pause");
-  const stats = element<HTMLOutputElement>("#stats");
+  const stats = element<HTMLElement>("#stats");
 
-  generations.forEach((snapshot, i) => {
-    generationPicker.add(new Option(`Generation ${snapshot.generation}`, String(i)));
-  });
-  generationPicker.value = String(generations.length - 1);
-  generationPicker.addEventListener("change", () => {
-    onGeneration(generations[Number(generationPicker.value)]!);
-  });
+  slider.max = String(generations.length - 1);
+  slider.value = slider.max;
+  const marks = element<HTMLDataListElement>("#generation-marks");
+  generations.forEach((snapshot, i) =>
+    marks.append(new Option(String(snapshot.generation), String(i))),
+  );
+  const label = () => {
+    shown.value = String(generations[Number(slider.value)]!.generation);
+  };
+  label();
+  slider.addEventListener("input", label);
+  slider.addEventListener("change", () => onGeneration(generations[Number(slider.value)]!));
 
-  let shown = "";
+  const tallies = new Map<string, HTMLElement>();
   const state = {
-    speed: Number(speedPicker.value),
+    speed: 1,
     paused: false,
-    show: (tallies: readonly Tally[]) => {
-      const text = tallies
-        .map(({ name, alive, count, meals }) => {
-          const word = MEAL_WORDS[name] ?? "eaten";
-          return `${name} ${alive}/${count} alive, ${Math.floor(meals)} ${word}`;
-        })
-        .join(" · ");
-      if (text !== shown) stats.value = shown = text;
+    show: (counts: readonly Tally[]) => {
+      for (const { name, alive, count, meals } of counts) {
+        let tally = tallies.get(name);
+        if (!tally) {
+          tally = document.createElement("span");
+          tally.className = `tally ${name}`;
+          tally.append(document.createElement("b"), document.createElement("span"));
+          tally.firstChild!.textContent = name;
+          stats.append(tally);
+          tallies.set(name, tally);
+        }
+        const text = `${alive}/${count} alive · ${Math.floor(meals)} ${MEAL_WORDS[name] ?? "eaten"}`;
+        if (tally.lastChild!.textContent !== text) tally.lastChild!.textContent = text;
+      }
     },
   };
-  speedPicker.addEventListener("change", () => {
-    state.speed = Number(speedPicker.value);
-  });
+  for (const button of speeds) {
+    button.addEventListener("click", () => {
+      state.speed = Number(button.dataset.speed);
+      for (const other of speeds) other.setAttribute("aria-pressed", String(other === button));
+    });
+  }
   pauseButton.addEventListener("click", () => {
     state.paused = !state.paused;
     pauseButton.textContent = state.paused ? "Play" : "Pause";
   });
   return state;
-}
-
-function element<T extends Element>(selector: string): T {
-  const found = document.querySelector<T>(selector);
-  if (!found) throw new Error(`missing ${selector}`);
-  return found;
 }
