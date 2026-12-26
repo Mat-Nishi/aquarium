@@ -79,12 +79,9 @@ export function burnEnergy(fish: Fish, species: Species, world: WorldConfig): vo
   fish.energy = Math.max(fish.energy - cost, 0);
 }
 
-export function sink(food: Food, world: WorldConfig): void {
+export function sink(food: Food, world: WorldConfig, speed = world.food.sink_speed): void {
   if (isAvailable(food)) {
-    food.y = Math.min(
-      food.y + world.food.sink_speed * world.time_step,
-      world.height - world.food.radius,
-    );
+    food.y = Math.min(food.y + speed * world.time_step, world.height - world.food.radius);
   }
   food.age += world.time_step;
 }

@@ -5,6 +5,7 @@ import {
   type Spawn,
   isPredator,
   pelletEnergy,
+  pelletSinking,
   senseEcosystem,
   stepEcosystem,
 } from "./ecosystem";
@@ -42,6 +43,7 @@ export class EcosystemTank {
       fish: {},
       food: [],
       pellets: [],
+      sinking: [],
       cooldown: {},
       carcasses: Object.fromEntries(
         names.map((name) => [
@@ -59,6 +61,7 @@ export class EcosystemTank {
         age: this.between(-food.regrow_time, food.lifetime),
       });
       this.state.pellets.push(spawn.energy);
+      this.state.sinking.push(spawn.sinking);
     }
     this.restock(populations);
   }
@@ -151,6 +154,7 @@ export class EcosystemTank {
       x: this.between(food.radius, width - food.radius),
       y: anywhere ? this.between(food.radius, height - food.radius) : 0,
       energy: pelletEnergy(this.random(), this.world, this.rules),
+      sinking: pelletSinking(this.random(), this.rules),
     };
   }
 

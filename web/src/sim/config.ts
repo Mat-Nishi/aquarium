@@ -43,6 +43,8 @@ export interface EcosystemRules {
     readonly count: number;
     readonly max_energy: number;
     readonly energy_scale: number;
+    readonly slowest_sink: number;
+    readonly fastest_sink: number;
   };
   readonly carcass: {
     readonly energy_per_mass: number;

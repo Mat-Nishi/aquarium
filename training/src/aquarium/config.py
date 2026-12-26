@@ -55,6 +55,8 @@ class PelletConfig:
     count: int
     max_energy: float
     energy_scale: float
+    slowest_sink: float
+    fastest_sink: float
 
 
 @dataclass(frozen=True)

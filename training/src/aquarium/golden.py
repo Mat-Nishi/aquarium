@@ -195,6 +195,7 @@ def eventful_tank(rng: np.random.Generator) -> Tank:
         {"minnow": minnows, "barracuda": barracudas, "catfish": catfish},
         Food(food_position, food_age),
         pellets,
+        tank.sinking,
         {"barracuda": np.array([0.0, 0.5])},
         carcasses,
     )
@@ -205,6 +206,7 @@ def tank_to_json(tank: Tank) -> dict:
         "fish": {name: fish_to_json(fish) for name, fish in tank.fish.items()},
         "food": food_to_json(tank.food),
         "pellets": tank.pellets.tolist(),
+        "sinking": tank.sinking.tolist(),
         "cooldown": {name: value.tolist() for name, value in tank.cooldown.items()},
         "carcasses": {
             name: [
@@ -220,8 +222,10 @@ def tank_to_json(tank: Tank) -> dict:
 
 def spawn_to_json(spawn: Spawn) -> list[dict]:
     return [
-        {"x": x, "y": y, "energy": energy}
-        for (x, y), energy in zip(spawn.position.tolist(), spawn.energy.tolist(), strict=True)
+        {"x": x, "y": y, "energy": energy, "sinking": sinking}
+        for (x, y), energy, sinking in zip(
+            spawn.position.tolist(), spawn.energy.tolist(), spawn.sinking.tolist(), strict=True
+        )
     ]
 
 

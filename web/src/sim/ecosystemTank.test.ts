@@ -32,6 +32,11 @@ test("a new tank is stocked with every species and shareable food", () => {
     expect(energy).toBeGreaterThanOrEqual(worldConfig.food.energy);
     expect(energy).toBeLessThanOrEqual(ecosystemRules.pellets.max_energy);
   }
+  expect(tank.state.sinking).toHaveLength(ecosystemRules.pellets.count);
+  for (const speed of tank.state.sinking) {
+    expect(speed).toBeGreaterThanOrEqual(ecosystemRules.pellets.slowest_sink);
+    expect(speed).toBeLessThanOrEqual(ecosystemRules.pellets.fastest_sink);
+  }
 });
 
 test("advancing remembers the previous poses for smooth drawing", () => {

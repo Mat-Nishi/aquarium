@@ -30,6 +30,7 @@ class Carcasses:
 class Spawn:
     position: np.ndarray
     energy: np.ndarray
+    sinking: np.ndarray
 
 
 @dataclass(frozen=True)
@@ -37,6 +38,7 @@ class Tank:
     fish: dict[str, Fish]
     food: Food
     pellets: np.ndarray
+    sinking: np.ndarray
     cooldown: dict[str, np.ndarray]
     carcasses: dict[str, Carcasses]
 
@@ -69,7 +71,7 @@ def random_tank(
     spawn = random_spawn(size, world, rules, rng)
     if rules.food_appears == "anywhere":
         food = Food(spawn.position, food.age)
-    return Tank(fish, food, spawn.energy, cooldown, carcasses)
+    return Tank(fish, food, spawn.energy, spawn.sinking, cooldown, carcasses)
 
 
 def random_spawn(
@@ -82,13 +84,22 @@ def random_spawn(
         y = rng.uniform(radius, world.height - radius, size=shape)
     else:
         y = np.zeros(shape)
-    return Spawn(np.stack([x, y], axis=-1), pellet_energy(rng.random(shape), world, rules))
+    return Spawn(
+        np.stack([x, y], axis=-1),
+        pellet_energy(rng.random(shape), world, rules),
+        pellet_sinking(rng.random(shape), rules),
+    )
 
 
 def pellet_energy(uniform: np.ndarray, world: WorldConfig, rules: EcosystemRules) -> np.ndarray:
     lowest, scale = world.food.energy, rules.pellets.energy_scale
     span = rules.pellets.max_energy - lowest
     return lowest - scale * np.log(1 - uniform * (1 - np.exp(-span / scale)))
+
+
+def pellet_sinking(uniform: np.ndarray, rules: EcosystemRules) -> np.ndarray:
+    slowest, fastest = rules.pellets.slowest_sink, rules.pellets.fastest_sink
+    return slowest + (fastest - slowest) * np.sqrt(uniform)
 
 
 def step_ecosystem(
@@ -119,7 +130,7 @@ def step_ecosystem(
         )
         for name in fish
     }
-    food = sink(tank.food, world)
+    food = sink(tank.food, world, tank.sinking)
     pellets = tank.pellets
     meals = {}
 
@@ -141,6 +152,7 @@ def step_ecosystem(
     gone = eaten | (food.age >= world.food.lifetime)
     food = regrow(food, gone, spawn.position[..., 0], world, spawn.position[..., 1])
     pellets = np.where(gone, spawn.energy, pellets)
+    sinking = np.where(gone, spawn.sinking, tank.sinking)
 
     cooldown = dict(tank.cooldown)
     for name in sorted(cooldown):
@@ -155,7 +167,7 @@ def step_ecosystem(
             world,
         )
 
-    return Tank(fish, food, pellets, cooldown, carcasses), meals
+    return Tank(fish, food, pellets, sinking, cooldown, carcasses), meals
 
 
 def graze(

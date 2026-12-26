@@ -103,9 +103,10 @@ def burn_energy(fish: Fish, species: Species, world: WorldConfig) -> Fish:
     return replace(fish, energy=np.maximum(fish.energy - cost, 0.0))
 
 
-def sink(food: Food, world: WorldConfig) -> Food:
+def sink(food: Food, world: WorldConfig, speed: np.ndarray | None = None) -> Food:
+    speed = world.food.sink_speed if speed is None else speed
     x, y = food.position[..., 0], food.position[..., 1]
-    sunk = np.minimum(y + world.food.sink_speed * world.time_step, world.height - world.food.radius)
+    sunk = np.minimum(y + speed * world.time_step, world.height - world.food.radius)
     y = np.where(food.available, sunk, y)
     return Food(np.stack([x, y], axis=-1), food.age + world.time_step)
 

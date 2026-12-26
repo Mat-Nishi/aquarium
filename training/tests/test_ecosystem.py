@@ -11,6 +11,7 @@ from aquarium.ecosystem import (
     graze,
     hunt,
     pellet_energy,
+    pellet_sinking,
     random_spawn,
     random_tank,
     scavenge,
@@ -45,7 +46,11 @@ def advance(tank, rolls=None):
     actions = {name: still(group) for name, group in tank.fish.items()}
     rolls = rolls or {"minnow": np.zeros(len(tank.fish["minnow"].energy))}
     count = len(tank.food.age)
-    spawn = Spawn(np.tile([800.0, 0.0], (count, 1)), np.full(count, WORLD.food.energy))
+    spawn = Spawn(
+        np.tile([800.0, 0.0], (count, 1)),
+        np.full(count, WORLD.food.energy),
+        np.full(count, RULES.pellets.fastest_sink),
+    )
     return step_ecosystem(tank, actions, spawn, rolls, SPECIES, WORLD, RULES)
 
 
@@ -63,6 +68,7 @@ def make_tank(fish, food):
         fish,
         food,
         np.full(len(food.age), WORLD.food.energy),
+        np.full(len(food.age), RULES.pellets.fastest_sink),
         {"barracuda": np.zeros(len(fish["barracuda"].energy))},
         no_carcasses(fish),
     )
@@ -185,6 +191,7 @@ def test_batched_tanks_run_independently():
             },
             Food(tank.food.position[i], tank.food.age[i]),
             tank.pellets[i],
+            tank.sinking[i],
             {name: value[i] for name, value in tank.cooldown.items()},
             {
                 name: Carcasses(*(getattr(c, f)[i] for f in ("position", "energy", "age")))
@@ -194,7 +201,7 @@ def test_batched_tanks_run_independently():
         alone, alone_meals = step_ecosystem(
             one,
             {name: value[i] for name, value in actions.items()},
-            Spawn(spawn.position[i], spawn.energy[i]),
+            Spawn(spawn.position[i], spawn.energy[i], spawn.sinking[i]),
             {"minnow": rolls["minnow"][i]},
             SPECIES,
             WORLD,
@@ -521,3 +528,37 @@ def test_a_scavenger_with_a_large_tank_eats_past_one():
 
     assert fed.energy[0] == pytest.approx(3.0)
     assert left.energy[0] == pytest.approx(1.5)
+
+
+def test_pellets_sink_at_speeds_between_the_slowest_and_fastest():
+    speed = pellet_sinking(np.random.default_rng(0).random(200_000), RULES)
+
+    assert speed.min() >= RULES.pellets.slowest_sink
+    assert speed.max() <= RULES.pellets.fastest_sink
+    assert speed.mean() == pytest.approx(25, abs=0.05)
+    counts, _ = np.histogram(speed, bins=5)
+    assert (np.diff(counts) > 0).all()
+
+
+def test_each_pellet_sinks_at_its_own_speed_and_gets_a_new_one_when_it_regrows():
+    tank = make_tank(
+        {
+            "minnow": school([[100, 100]]),
+            "barracuda": school([[1500, 100]]),
+            "catfish": school([[100, 800]]),
+        },
+        pellets([[600, 300], [900, 300], [1200, 300]]),
+    )
+    tank = replace(
+        tank,
+        sinking=np.array([15.0, 30.0, 20.0]),
+        food=replace(tank.food, age=np.array([5.0, 5.0, WORLD.food.lifetime])),
+    )
+
+    after, _ = advance(tank)
+
+    np.testing.assert_allclose(
+        after.food.position[:2, 1], 300 + np.array([15, 30]) * WORLD.time_step
+    )
+    assert after.sinking[2] == RULES.pellets.fastest_sink
+    np.testing.assert_array_equal(after.sinking[:2], [15, 30])

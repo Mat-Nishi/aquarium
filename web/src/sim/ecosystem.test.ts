@@ -1,6 +1,13 @@
 import { expect, test } from "vitest";
 import { type EcosystemRules, SPECIES_DEFAULTS, type Species, type WorldConfig } from "./config";
-import { type Carcass, type EcosystemState, hunt, scavenge, stepEcosystem } from "./ecosystem";
+import {
+  type Carcass,
+  type EcosystemState,
+  hunt,
+  pelletSinking,
+  scavenge,
+  stepEcosystem,
+} from "./ecosystem";
 import type { Fish } from "./world";
 
 const world: WorldConfig = {
@@ -11,7 +18,7 @@ const world: WorldConfig = {
 };
 const rules: EcosystemRules = {
   food_appears: "anywhere",
-  pellets: { count: 1, max_energy: 5, energy_scale: 2.9 },
+  pellets: { count: 1, max_energy: 5, energy_scale: 2.9, slowest_sink: 15, fastest_sink: 30 },
   carcass: { energy_per_mass: 0.001, sink_speed: 30, lifetime: 60 },
 };
 const body = {
@@ -98,6 +105,7 @@ test("a carcass rots exactly at the end of its lifetime", () => {
     fish: { minnow: [fishAt(100, 100, 0)], catfish: [fishAt(900, 100)] },
     food: [{ x: 50, y: 50, age: 1 }],
     pellets: [1],
+    sinking: [20],
     cooldown: {},
     carcasses: {
       minnow: [{ x: 300, y: world.height - minnow.radius, energy: 0.5, age: 59.75 }],
@@ -106,7 +114,11 @@ test("a carcass rots exactly at the end of its lifetime", () => {
   };
   const still = { minnow: [[0, -1]], catfish: [[0, -1]] };
 
-  stepEcosystem(state, still, [{ x: 0, y: 0, energy: 1 }], {}, species, world, rules);
+  stepEcosystem(state, still, [{ x: 0, y: 0, energy: 1, sinking: 20 }], {}, species, world, rules);
 
   expect(state.carcasses.minnow![0]!.energy).toBe(0);
+});
+
+test("pellets sink faster more often than slower", () => {
+  expect([0, 0.25, 1].map((u) => pelletSinking(u, rules))).toEqual([15, 22.5, 30]);
 });

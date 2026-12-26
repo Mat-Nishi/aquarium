@@ -29,12 +29,14 @@ export interface Spawn {
   x: number;
   y: number;
   energy: number;
+  sinking: number;
 }
 
 export interface EcosystemState {
   fish: Record<string, Fish[]>;
   food: Food[];
   pellets: number[];
+  sinking: number[];
   cooldown: Record<string, number[]>;
   carcasses: Record<string, Carcass[]>;
 }
@@ -62,7 +64,7 @@ export function stepEcosystem(
       decay(carcass, body, world, rules);
     });
   }
-  state.food.forEach((pellet) => sink(pellet, world));
+  state.food.forEach((pellet, j) => sink(pellet, world, state.sinking[j]));
 
   const meals: Record<string, number[]> = {};
   for (const name of [...names].sort()) {
@@ -84,6 +86,7 @@ export function stepEcosystem(
     if (eaten || pellet.age >= world.food.lifetime) {
       regrow(pellet, spawn[j]!.x, world, spawn[j]!.y);
       state.pellets[j] = spawn[j]!.energy;
+      state.sinking[j] = spawn[j]!.sinking;
     }
   });
 
@@ -242,6 +245,11 @@ export function pelletEnergy(uniform: number, world: WorldConfig, rules: Ecosyst
   const scale = rules.pellets.energy_scale;
   const span = rules.pellets.max_energy - lowest;
   return lowest - scale * Math.log(1 - uniform * (1 - Math.exp(-span / scale)));
+}
+
+export function pelletSinking(uniform: number, rules: EcosystemRules): number {
+  const { slowest_sink, fastest_sink } = rules.pellets;
+  return slowest_sink + (fastest_sink - slowest_sink) * Math.sqrt(uniform);
 }
 
 function dropCarcass(carcass: Carcass, fish: Fish, body: Species, rules: EcosystemRules): void {
