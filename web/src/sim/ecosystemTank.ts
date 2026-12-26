@@ -27,6 +27,7 @@ export class EcosystemTank {
   state: EcosystemState;
   previous: Record<string, Pose[]> = {};
   meals: Record<string, number> = {};
+  senses: Record<string, number[][]> = {};
   private brains: Record<string, (readonly number[])[]> = {};
   private stepsDead: Record<string, number[]> = {};
 
@@ -82,7 +83,7 @@ export class EcosystemTank {
 
   advance(): void {
     this.rememberPoses();
-    const senses = senseEcosystem(this.state, this.species, this.world);
+    const senses = (this.senses = senseEcosystem(this.state, this.species, this.world));
     const actions = Object.fromEntries(
       Object.entries(this.brains).map(([name, brains]) => [
         name,
@@ -109,6 +110,10 @@ export class EcosystemTank {
       this.meals[name]! += values.reduce((total, value) => total + value, 0);
     }
     this.replaceDeadFish();
+  }
+
+  brainOf(name: string, index: number): readonly number[] {
+    return this.brains[name]![index]!;
   }
 
   alive(name: string): number {
