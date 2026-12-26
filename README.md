@@ -6,9 +6,7 @@ and evolution has to work out the rest.
 
 **[Try the live demo](https://aquarium.nishisys.dev)**
 
-> **Status:** three species evolve together and run live in the browser. Next:
-> visual polish and a brain inspector. Behaviours still to improve are on the
-> [to-do list](docs/todo.md).
+![Minnows, barracudas and catfish swimming in the simulated tank](docs/media/tank.webp)
 
 ## The tank
 
@@ -25,6 +23,14 @@ A minnow in a group is harder for a barracuda to catch, and a scripted school do
 survive better, but schooling has not evolved yet. The
 [experiment log](docs/experiments.md) covers each run, including the ones that
 failed.
+
+## Inside a brain
+
+Click or tap any fish in the demo to watch its network make decisions. The tank
+shows what it can see, and a panel shows its 23 senses, 12 hidden neurons and 2
+actions (turn and thrust) firing live.
+
+![The brain inspector following a barracuda](docs/media/inspector.webp)
 
 ## How it works
 
@@ -46,7 +52,7 @@ viewer that runs the simulation live. Both sides read the same constants from
 - [x] Minnows that evolve to find food
 - [x] Live browser demo
 - [x] Predators and bottom feeders that evolve together
-- [ ] Brain inspector and generation slider
+- [x] Brain inspector and generation slider
 - [ ] Reinforcement learning, compared with evolution
 
 ## Development
