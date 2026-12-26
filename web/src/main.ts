@@ -80,7 +80,7 @@ async function start(): Promise<void> {
       }
       pending = Math.min(pending, worldConfig.time_step);
     }
-    scene.update(pending / worldConfig.time_step, simulated, seconds);
+    scene.update(pending / worldConfig.time_step, simulated, controls.paused ? 0 : seconds);
     if (target && !lost) {
       const one = tank.state.fish[target.name]![target.index]!;
       const inputs = tank.senses[target.name]?.[target.index];
