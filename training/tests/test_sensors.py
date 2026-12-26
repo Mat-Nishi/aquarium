@@ -101,9 +101,29 @@ def test_batched_senses_match_single_tanks_and_stay_in_range():
     senses = sense(fish, food, SPECIES, WORLD)
 
     assert senses.shape == (3, 4, INPUT_COUNT)
-    assert senses.min() >= 0
-    assert senses.max() <= 1
+    assert senses[..., :-2].min() >= 0
+    assert senses[..., :-2].max() <= 1
+    assert np.abs(senses[..., -2:]).max() <= 1
     for i in range(3):
         one_fish = type(fish)(fish.position[i], fish.heading[i], fish.speed[i], fish.energy[i])
         one_food = type(food)(food.position[i], food.age[i])
         np.testing.assert_allclose(senses[i], sense(one_fish, one_food, SPECIES, WORLD))
+
+
+def test_fish_sense_how_high_they_are():
+    floor = WORLD.height - SPECIES.radius
+    school = make_school([[500, floor], [500, (floor + SPECIES.radius) / 2], [500, 0]], [0, 0, 0])
+    food = Food(np.array([[900.0, 50.0]]), np.array([-1.0]))
+
+    depth = sense(school, food, SPECIES, WORLD)[:, -3]
+
+    np.testing.assert_allclose(depth, [0, 0.5, 1])
+
+
+def test_fish_sense_which_way_is_down():
+    school = make_school([[500, 400]] * 4, [np.pi / 2, 0, -np.pi / 2, np.pi])
+    food = Food(np.array([[900.0, 50.0]]), np.array([-1.0]))
+
+    down = sense(school, food, SPECIES, WORLD)[:, -2:]
+
+    np.testing.assert_allclose(down, [[1, 0], [0, 1], [-1, 0], [0, -1]], atol=1e-12)

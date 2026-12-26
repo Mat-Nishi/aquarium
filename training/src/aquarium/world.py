@@ -89,10 +89,14 @@ def swim(fish: Fish, actions: np.ndarray, species: Species, world: WorldConfig) 
     )
 
 
+def height_above_floor(fish: Fish, species: Species, world: WorldConfig) -> np.ndarray:
+    floor = world.height - species.radius
+    return np.clip((floor - fish.position[..., 1]) / (floor - species.radius), 0, 1)
+
+
 def burn_energy(fish: Fish, species: Species, world: WorldConfig) -> Fish:
     effort = (fish.speed / species.max_speed) ** 2
-    floor = world.height - species.radius
-    height = np.clip((floor - fish.position[..., 1]) / (floor - species.radius), 0, 1)
+    height = height_above_floor(fish, species, world)
     tilt = np.sin(fish.heading) ** 2
     cost = (
         species.resting_cost

@@ -65,10 +65,14 @@ export function swim(
   );
 }
 
+export function heightAboveFloor(fish: Fish, species: Species, world: WorldConfig): number {
+  const floor = world.height - species.radius;
+  return clamp((floor - fish.y) / (floor - species.radius), 0, 1);
+}
+
 export function burnEnergy(fish: Fish, species: Species, world: WorldConfig): void {
   const effort = (fish.speed / species.max_speed) ** 2;
-  const floor = world.height - species.radius;
-  const height = clamp((floor - fish.y) / (floor - species.radius), 0, 1);
+  const height = heightAboveFloor(fish, species, world);
   const tilt = Math.sin(fish.heading) ** 2;
   const cost =
     (species.resting_cost +

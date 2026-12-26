@@ -1,9 +1,9 @@
 import type { Species, WorldConfig } from "./config";
-import { type Fish, type Food, isAlive, isAvailable } from "./world";
+import { type Fish, type Food, heightAboveFloor, isAlive, isAvailable } from "./world";
 
 export const SECTORS = 5;
 const WALL_DIRECTIONS = [-Math.PI / 2, 0, Math.PI / 2];
-export const INPUT_COUNT = 3 * SECTORS + WALL_DIRECTIONS.length + 2;
+export const INPUT_COUNT = 3 * SECTORS + WALL_DIRECTIONS.length + 5;
 
 export function sense(
   fish: readonly Fish[],
@@ -37,6 +37,9 @@ export function assemble(
     ...feelWalls(self, species, world),
     self.energy / species.max_energy,
     self.speed / species.max_speed,
+    heightAboveFloor(self, species, world),
+    Math.sin(self.heading),
+    Math.cos(self.heading),
   ];
 }
 

@@ -213,7 +213,7 @@ def test_batched_tanks_run_independently():
 
 
 FOOD, THREATS, KIN = slice(0, 5), slice(5, 10), slice(10, 15)
-ENERGY = -2
+ENERGY = -5
 AHEAD = 2
 
 
@@ -287,7 +287,8 @@ def test_ecosystem_senses_have_the_usual_shape_and_range():
 
     for name, count in {"minnow": 10, "barracuda": 2, "catfish": 3}.items():
         assert senses[name].shape == (4, count, INPUT_COUNT)
-        assert 0 <= senses[name].min() and senses[name].max() <= 1
+        assert 0 <= senses[name][..., :-2].min() and senses[name][..., :-2].max() <= 1
+        assert np.abs(senses[name][..., -2:]).max() <= 1
 
 
 def test_ecosystem_tanks_use_their_own_pellet_count():
