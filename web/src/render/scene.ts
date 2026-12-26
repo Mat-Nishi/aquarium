@@ -1,6 +1,15 @@
-import { Container, Graphics, type Renderer, Sprite, type Texture } from "pixi.js";
+import {
+  Container,
+  type FederatedPointerEvent,
+  Graphics,
+  Rectangle,
+  type Renderer,
+  Sprite,
+  type Texture,
+} from "pixi.js";
 import type { WorldConfig } from "../sim/config";
 import type { EcosystemTank } from "../sim/ecosystemTank";
+import { SECTORS } from "../sim/sensors";
 import { isAlive, isAvailable } from "../sim/world";
 import { carcassSprite, type FishArt, FishSprite, lookOf, paintFish, vary } from "./fishArt";
 import { BACK_PLANTS, FRONT_PLANTS, Plants } from "./plants";
@@ -20,6 +29,15 @@ import {
 const PAGE = 0x04121f;
 const FOOD = 0xe8b04a;
 const FOOD_GLOW = 0xfff1c4;
+const THREAT = 0xff5a4a;
+const WALL = 0x7fe3ff;
+const TAP_REACH = 22;
+const WALL_FEELERS = [-Math.PI / 2, 0, Math.PI / 2];
+
+export interface Target {
+  readonly name: string;
+  readonly index: number;
+}
 
 interface Swimmer {
   readonly sprite: FishSprite;
@@ -39,6 +57,9 @@ export class Scene {
   private readonly bubbles: Bubbles;
   private readonly plants: Plants[];
   private readonly ripples: Ripples;
+  private readonly focus = new Graphics();
+  private selected: Target | null = null;
+  private onPick: (target: Target | null) => void = () => {};
   private time = 0;
 
   constructor(
@@ -91,7 +112,11 @@ export class Scene {
       fishLayer,
       this.bubbles.view,
       front.view,
+      this.focus,
     );
+    this.world.eventMode = "static";
+    this.world.hitArea = new Rectangle(0, 0, config.width, config.height);
+    this.world.on("pointertap", (event) => this.pick(event));
     this.world.filters = [this.ripples.filter];
     this.root.addChild(this.world, frame(config), this.ripples.map);
   }
@@ -153,7 +178,87 @@ export class Scene {
     });
     this.food.fill({ color: FOOD_GLOW, alpha: 0.7 });
 
+    this.drawFocus(blend);
     this.ripples.render(this.root.scale.x);
+  }
+
+  listen(onPick: (target: Target | null) => void): void {
+    this.onPick = onPick;
+  }
+
+  select(target: Target | null): void {
+    this.selected = target;
+  }
+
+  private pick(event: FederatedPointerEvent): void {
+    const point = this.world.toLocal(event.global);
+    let best: Target | null = null;
+    let closest = Infinity;
+    for (const [name, fish] of Object.entries(this.tank.state.fish)) {
+      const reach = Math.max(this.tank.species[name]!.radius * 2.5, TAP_REACH / this.root.scale.x);
+      fish.forEach((one, index) => {
+        const distance = Math.hypot(one.x - point.x, one.y - point.y);
+        if (isAlive(one) && distance < reach && distance < closest) {
+          closest = distance;
+          best = { name, index };
+        }
+      });
+    }
+    this.onPick(best);
+  }
+
+  private drawFocus(blend: number): void {
+    this.focus.clear();
+    const target = this.selected;
+    if (!target) return;
+    const one = this.tank.state.fish[target.name]![target.index]!;
+    const senses = this.tank.senses[target.name]?.[target.index];
+    if (!isAlive(one) || !senses) return;
+    const before = this.tank.previous[target.name]![target.index]!;
+    const body = this.tank.species[target.name]!;
+    const x = mix(before.x, one.x, blend);
+    const y = mix(before.y, one.y, blend);
+    const heading = mix(before.heading, one.heading, blend);
+    const range = body.vision_range;
+    const slice = body.vision_angle / SECTORS;
+
+    this.focus
+      .moveTo(x, y)
+      .arc(x, y, range, heading - body.vision_angle / 2, heading + body.vision_angle / 2)
+      .closePath();
+    this.focus.fill({ color: 0xffffff, alpha: 0.04 });
+    for (let s = 0; s < SECTORS; s++) {
+      const start = heading - body.vision_angle / 2 + s * slice;
+      const seen: [number, number][] = [
+        [senses[s]!, FOOD],
+        [senses[SECTORS + s]!, THREAT],
+      ];
+      for (const [value, color] of seen) {
+        if (value <= 0) continue;
+        this.focus
+          .moveTo(x, y)
+          .arc(x, y, range, start, start + slice)
+          .closePath();
+        this.focus.fill({ color, alpha: 0.12 + 0.3 * value });
+      }
+    }
+    for (let s = 0; s <= SECTORS; s++) {
+      const edge = heading - body.vision_angle / 2 + s * slice;
+      this.focus.moveTo(x, y).lineTo(x + Math.cos(edge) * range, y + Math.sin(edge) * range);
+    }
+    const end = heading + body.vision_angle / 2;
+    this.focus
+      .moveTo(x + Math.cos(end) * range, y + Math.sin(end) * range)
+      .arc(x, y, range, end, end - body.vision_angle, true);
+    this.focus.stroke({ width: 1, color: 0xffffff, alpha: 0.25 });
+
+    WALL_FEELERS.forEach((turn, w) => {
+      const wall = senses[3 * SECTORS + w]!;
+      const angle = heading + turn;
+      this.focus.moveTo(x, y).lineTo(x + Math.cos(angle) * range, y + Math.sin(angle) * range);
+      this.focus.stroke({ width: 1 + 2 * wall, color: WALL, alpha: 0.25 + 0.6 * wall });
+    });
+    this.focus.circle(x, y, body.radius * 2.2).stroke({ width: 2, color: 0xffffff, alpha: 0.85 });
   }
 
   private dart(swimmer: Swimmer, speed: number, maxSpeed: number, simulated: number): number {

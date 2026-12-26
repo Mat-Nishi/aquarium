@@ -136,3 +136,68 @@ button {
 .tally.catfish::before {
   background: #8c6a46;
 }
+
+.hint {
+  margin-top: 0.5rem;
+  margin-bottom: 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+#inspector {
+  flex: 0 1 22rem;
+  min-width: min(100%, 19rem);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+  padding: 0.9rem 1rem;
+  box-sizing: border-box;
+  align-self: flex-start;
+}
+
+#inspector[hidden] {
+  display: none;
+}
+
+#inspector header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+#inspector h2 {
+  margin: 0;
+  font-size: 1.1rem;
+  text-transform: capitalize;
+}
+
+#inspector-close {
+  font-size: 1.2rem;
+  line-height: 1;
+  padding: 0.2rem 0.55rem;
+}
+
+#inspector-status {
+  margin: 0.4rem 0 0.8rem;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+#brain {
+  display: block;
+  width: 100%;
+}
+
+.legend {
+  margin: 0.6rem 0 0;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.positive {
+  color: #ffaa46;
+}
+
+.negative {
+  color: #5aaaff;
+}
