@@ -53,7 +53,7 @@ async function start(): Promise<void> {
       }
       pending = Math.min(pending, worldConfig.time_step);
     }
-    scene.update(pending / worldConfig.time_step, simulated);
+    scene.update(pending / worldConfig.time_step, simulated, seconds);
     controls.show(
       Object.entries(model.counts).map(([name, count]) => ({
         name,

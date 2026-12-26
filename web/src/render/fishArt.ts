@@ -242,12 +242,22 @@ export class FishSprite {
     });
   }
 
+  light(level: number): void {
+    this.rope.tint = dim(this.variation.tint, level);
+  }
+
   place(x: number, y: number, heading: number): void {
     const { size } = this.variation;
     this.view.position.set(x, y);
     this.view.rotation = heading;
     this.view.scale.set(size, Math.cos(heading) < 0 ? -size : size);
   }
+}
+
+export function dim(color: number, level: number): number {
+  const scale = Math.min(1, Math.max(0, level));
+  const channel = (shift: number) => Math.round(((color >> shift) & 0xff) * scale);
+  return (channel(16) << 16) | (channel(8) << 8) | channel(0);
 }
 
 export function carcassSprite(art: FishArt): Sprite {

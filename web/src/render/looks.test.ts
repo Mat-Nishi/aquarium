@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { vary } from "./fishArt";
+import { dim, vary } from "./fishArt";
 import { seeded } from "./random";
 
 test("fish of one species vary slightly in size and colour", () => {
@@ -17,4 +17,9 @@ test("fish of one species vary slightly in size and colour", () => {
 
 test("the same seed gives the same fish", () => {
   expect(vary(seeded(5))).toEqual(vary(seeded(5)));
+});
+
+test("dimming scales every channel", () => {
+  expect(dim(0xff8040, 0.5)).toBe(0x804020);
+  expect(dim(0xff8040, 2)).toBe(0xff8040);
 });
