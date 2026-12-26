@@ -2,10 +2,12 @@ import {
   Container,
   FillGradient,
   Graphics,
+  Mesh,
+  PlaneGeometry,
   Rectangle,
   type Renderer,
   Sprite,
-  type Texture,
+  Texture,
 } from "pixi.js";
 import type { WorldConfig } from "../sim/config";
 import { between, type Random } from "./random";
@@ -18,6 +20,7 @@ const SHALLOW = 0x1a6f8e;
 const SAND_TOP = 0xb59a6c;
 const SAND = 0x6e5a3c;
 const RAYS = 7;
+const RAY_ROWS = 16;
 const BUBBLES = 36;
 
 export function paintWater(world: WorldConfig): Graphics {
@@ -82,7 +85,7 @@ export function paintSand(world: WorldConfig, random: Random): Graphics {
 }
 
 interface Ray {
-  readonly view: Graphics;
+  readonly view: Mesh;
   readonly x: number;
   readonly drift: number;
   readonly speed: number;
@@ -95,33 +98,26 @@ export class LightRays {
 
   constructor(world: WorldConfig, random: Random) {
     const { width, height } = world;
+    const texture = rayTexture();
     for (let i = 0; i < RAYS; i++) {
       const top = between(random, 30, 90);
       const bottom = top * between(random, 2.2, 3.4);
-      const glow = new FillGradient({
-        type: "linear",
-        start: { x: 0, y: 0 },
-        end: { x: 0, y: 1 },
-        colorStops: [
-          { offset: 0, color: "rgba(210, 240, 255, 0.17)" },
-          { offset: 0.7, color: "rgba(210, 240, 255, 0.05)" },
-          { offset: 1, color: "rgba(210, 240, 255, 0)" },
-        ],
-        textureSpace: "local",
-      });
       const reach = height * between(random, 0.75, 1);
-      const view = new Graphics()
-        .poly([
-          -top / 2,
-          0,
-          top / 2,
-          0,
-          reach * LIGHT_SLANT + bottom / 2,
-          reach,
-          reach * LIGHT_SLANT - bottom / 2,
-          reach,
-        ])
-        .fill(glow);
+      const geometry = new PlaneGeometry({
+        width: 1,
+        height: 1,
+        verticesX: 2,
+        verticesY: RAY_ROWS,
+      });
+      const positions = new Float32Array(RAY_ROWS * 4);
+      for (let row = 0; row < RAY_ROWS; row++) {
+        const along = row / (RAY_ROWS - 1);
+        const y = reach * along;
+        const half = (top + (bottom - top) * along) / 2;
+        positions.set([y * LIGHT_SLANT - half, y, y * LIGHT_SLANT + half, y], row * 4);
+      }
+      geometry.positions = positions;
+      const view = new Mesh({ geometry, texture });
       view.blendMode = "add";
       const x = ((i + between(random, 0.1, 0.9)) / RAYS) * width * 1.05 - width * 0.15;
       this.rays.push({
@@ -151,6 +147,32 @@ export class LightRays {
     }
     return light;
   }
+}
+
+function rayTexture(): Texture {
+  const width = 64;
+  const height = 256;
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext("2d")!;
+  const image = context.createImageData(width, height);
+  for (let y = 0; y < height; y++) {
+    const fade = 0.17 * (1 - y / (height - 1)) ** 1.5;
+    for (let x = 0; x < width; x++) {
+      const u = x / (width - 1);
+      const edge = smooth(Math.min(u, 1 - u) / 0.3);
+      const pixel = (y * width + x) * 4;
+      image.data.set([210, 240, 255, Math.round(255 * fade * edge)], pixel);
+    }
+  }
+  context.putImageData(image, 0, 0);
+  return Texture.from(canvas);
+}
+
+function smooth(t: number): number {
+  const clamped = Math.min(1, Math.max(0, t));
+  return clamped * clamped * (3 - 2 * clamped);
 }
 
 export function softSpot(renderer: Renderer, color: number): Texture {
