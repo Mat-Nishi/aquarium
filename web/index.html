@@ -27,17 +27,22 @@
         <p id="stats" aria-live="off"></p>
         <p class="hint">Click or tap a fish to look inside its brain.</p>
       </section>
-      <aside id="inspector" hidden aria-labelledby="inspector-title">
-        <header>
-          <h2 id="inspector-title"></h2>
-          <button id="inspector-close" type="button" aria-label="Close">×</button>
-        </header>
-        <p id="inspector-status"></p>
-        <canvas id="brain"></canvas>
-        <p class="legend">
-          <span class="positive">Orange</span> pushes the next neuron up,
-          <span class="negative">blue</span> pushes it down. Thicker lines matter more right now.
-        </p>
+      <aside id="inspector" aria-labelledby="inspector-title" inert>
+        <div class="fold">
+          <div class="sheet">
+            <header>
+              <h2 id="inspector-title"></h2>
+              <button id="inspector-close" type="button" aria-label="Close">×</button>
+            </header>
+            <p id="inspector-status"></p>
+            <canvas id="brain"></canvas>
+            <p class="legend">
+              <span class="positive">Orange</span> pushes the next neuron up,
+              <span class="negative">blue</span> pushes it down. Thicker lines matter more right
+              now.
+            </p>
+          </div>
+        </div>
       </aside>
     </main>
     <script type="module" src="/src/main.ts"></script>

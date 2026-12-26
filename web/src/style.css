@@ -15,15 +15,15 @@ body {
 }
 
 .layout {
+  --ease: cubic-bezier(0.22, 0.8, 0.24, 1);
+  --open-time: 0.4s;
   display: flex;
-  flex-wrap: wrap;
-  gap: 1rem;
   padding: 1rem 1.25rem;
   box-sizing: border-box;
 }
 
 .stage {
-  flex: 1 1 36rem;
+  flex: 1 1 0;
   min-width: 0;
 }
 
@@ -42,6 +42,8 @@ body {
 #tank canvas {
   position: absolute;
   inset: 0;
+  width: 100% !important;
+  height: 100% !important;
 }
 
 .controls {
@@ -145,18 +147,31 @@ button {
 }
 
 #inspector {
-  flex: 0 1 22rem;
-  min-width: min(100%, 19rem);
+  flex: 0 0 auto;
+  align-self: flex-start;
+  width: 0;
+  margin-left: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition:
+    width var(--open-time) var(--ease),
+    margin var(--open-time) var(--ease),
+    opacity 0.3s;
+}
+
+#inspector.open {
+  width: 22rem;
+  margin-left: 1rem;
+  opacity: 1;
+}
+
+.sheet {
+  width: 22rem;
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 0.6rem;
   padding: 0.9rem 1rem;
   box-sizing: border-box;
-  align-self: flex-start;
-}
-
-#inspector[hidden] {
-  display: none;
 }
 
 #inspector header {
@@ -200,4 +215,43 @@ button {
 
 .negative {
   color: #5aaaff;
+}
+
+@media (max-width: 48rem) {
+  .layout {
+    flex-direction: column;
+  }
+
+  #inspector {
+    align-self: stretch;
+    display: grid;
+    grid-template-rows: 0fr;
+    width: auto;
+    transition:
+      grid-template-rows var(--open-time) var(--ease),
+      margin var(--open-time) var(--ease),
+      opacity 0.3s;
+  }
+
+  #inspector.open {
+    grid-template-rows: 1fr;
+    width: auto;
+    margin-left: 0;
+    margin-top: 1rem;
+  }
+
+  .fold {
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .sheet {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .layout * {
+    transition-duration: 0s !important;
+  }
 }
