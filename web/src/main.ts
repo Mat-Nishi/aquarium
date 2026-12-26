@@ -1,9 +1,13 @@
 import { Application } from "pixi.js";
 import { loadModel, populations } from "./model";
-import { Scene } from "./render/scene";
+import { Scene, type Target } from "./render/scene";
 import { ecosystemRules, species, worldConfig } from "./sim/config";
 import { EcosystemTank } from "./sim/ecosystemTank";
+import { think } from "./sim/brain";
+import { FISH_BRAIN } from "./sim/fishBrain";
+import { isAlive } from "./sim/world";
 import { createControls } from "./ui/controls";
+import { Inspector } from "./ui/inspector";
 
 const MAX_STEPS_PER_FRAME = 8;
 
@@ -28,6 +32,9 @@ async function start(): Promise<void> {
     autoDensity: true,
   });
   host.appendChild(app.canvas);
+  new ResizeObserver(() => app.resize()).observe(host);
+  app.canvas.style.touchAction = "manipulation";
+  app.renderer.events.autoPreventDefault = false;
 
   const scene = new Scene(tank, worldConfig, app.renderer);
   app.stage.addChild(scene.root);
@@ -35,9 +42,24 @@ async function start(): Promise<void> {
   app.renderer.on("resize", fit);
   fit();
 
-  const controls = createControls(model.generations, (snapshot) =>
-    tank.restock(populations(snapshot)),
-  );
+  let target: Target | null = null;
+  let lost = false;
+  const choose = (picked: Target | null) => {
+    target = picked;
+    lost = false;
+    scene.select(picked);
+    if (picked) inspector.show(`${picked.name} #${picked.index + 1}`);
+    else inspector.hide();
+  };
+  const inspector = new Inspector(FISH_BRAIN, () => choose(null));
+  scene.listen((picked) => {
+    if (picked || inspector.open) choose(picked);
+  });
+
+  const controls = createControls(model.generations, (snapshot) => {
+    tank.restock(populations(snapshot));
+    choose(null);
+  });
 
   let pending = 0;
   app.ticker.add((ticker) => {
@@ -54,6 +76,29 @@ async function start(): Promise<void> {
       pending = Math.min(pending, worldConfig.time_step);
     }
     scene.update(pending / worldConfig.time_step, simulated, seconds);
+    if (target && !lost) {
+      const one = tank.state.fish[target.name]![target.index]!;
+      const inputs = tank.senses[target.name]?.[target.index];
+      if (!isAlive(one)) {
+        lost = true;
+        scene.select(null);
+      }
+      if (inputs) {
+        const genome = tank.brainOf(target.name, target.index);
+        const body = tank.species[target.name]!;
+        inspector.update(
+          {
+            alive: !lost,
+            energy: one.energy / body.max_energy,
+            speed: one.speed / body.max_speed,
+            genome,
+            inputs,
+            thought: think(FISH_BRAIN, genome, inputs),
+          },
+          lost ? Infinity : seconds,
+        );
+      }
+    }
     controls.show(
       Object.entries(model.counts).map(([name, count]) => ({
         name,
