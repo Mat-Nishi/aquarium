@@ -5,6 +5,7 @@ import { isAlive, isAvailable } from "../sim/world";
 import { carcassSprite, type FishArt, FishSprite, lookOf, paintFish, vary } from "./fishArt";
 import { BACK_PLANTS, FRONT_PLANTS, Plants } from "./plants";
 import { hash, seeded } from "./random";
+import { dartStrength, Ripples } from "./ripples";
 import {
   Bubbles,
   Caustics,
@@ -23,6 +24,8 @@ const FOOD_GLOW = 0xfff1c4;
 interface Swimmer {
   readonly sprite: FishSprite;
   readonly shadow: Sprite;
+  lastSpeed: number;
+  since: number;
 }
 
 export class Scene {
@@ -35,6 +38,7 @@ export class Scene {
   private readonly caustics: Caustics;
   private readonly bubbles: Bubbles;
   private readonly plants: Plants[];
+  private readonly ripples: Ripples;
   private time = 0;
 
   constructor(
@@ -53,6 +57,7 @@ export class Scene {
     this.rays = new LightRays(config, random);
     this.caustics = new Caustics(glow, config, random);
     this.bubbles = new Bubbles(config, [190, 760, 1390], random);
+    this.ripples = new Ripples(renderer, config);
 
     const shadows = new Container();
     const fishLayer = new Container();
@@ -66,7 +71,7 @@ export class Scene {
         const shadow = shadowSprite(shade);
         fishLayer.addChild(sprite.view);
         shadows.addChild(shadow);
-        return { sprite, shadow };
+        return { sprite, shadow, lastSpeed: 0, since: 0 };
       });
     }
     for (const [name, carcasses] of Object.entries(tank.state.carcasses)) {
@@ -87,7 +92,8 @@ export class Scene {
       this.bubbles.view,
       front.view,
     );
-    this.root.addChild(this.world, frame(config));
+    this.world.filters = [this.ripples.filter];
+    this.root.addChild(this.world, frame(config), this.ripples.map);
   }
 
   update(blend: number, simulated: number, seconds: number): void {
@@ -98,6 +104,7 @@ export class Scene {
     for (const plants of this.plants) plants.sway(this.time);
 
     const sandTop = this.config.height - SAND_DEPTH + 5;
+    let index = 0;
     for (const [name, fish] of Object.entries(this.tank.state.fish)) {
       const body = this.tank.species[name]!;
       fish.forEach((one, i) => {
@@ -116,6 +123,8 @@ export class Scene {
         placeShadow(swimmer.shadow, x, y, body.radius * swimmer.sprite.variation.size, sandTop);
         swimmer.shadow.alpha *=
           0.35 + 0.65 * Math.min(1, 1.6 * this.rays.brightness(swimmer.shadow.x, sandTop));
+        const kick = alive ? this.dart(swimmer, one.speed, body.max_speed, simulated) : 0;
+        this.ripples.follow(index++, x, y, body.radius, kick, simulated);
       });
     }
 
@@ -143,6 +152,18 @@ export class Scene {
         this.food.circle(pellet.x - radius * 0.3, pellet.y - radius * 0.3, radius * 0.35);
     });
     this.food.fill({ color: FOOD_GLOW, alpha: 0.7 });
+
+    this.ripples.render(this.root.scale.x);
+  }
+
+  private dart(swimmer: Swimmer, speed: number, maxSpeed: number, simulated: number): number {
+    swimmer.since += simulated;
+    if (speed === swimmer.lastSpeed) return 0;
+    const span = Math.max(swimmer.since, this.config.time_step);
+    const kick = dartStrength(speed - swimmer.lastSpeed, maxSpeed, span);
+    swimmer.lastSpeed = speed;
+    swimmer.since = 0;
+    return kick;
   }
 
   fit(width: number, height: number): void {
