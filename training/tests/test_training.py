@@ -8,6 +8,7 @@ from aquarium.baselines import food_chaser
 from aquarium.config import load_species, load_world_config
 from aquarium.evaluation import champions, compare, latest_checkpoint
 from aquarium.evolution import Trials
+from aquarium.simulation import FISH_BRAIN
 from aquarium.training import Run, train
 
 WORLD = load_world_config()
@@ -53,7 +54,9 @@ def test_champions_are_the_fittest_fish(tmp_path):
 
 
 def test_teams_share_the_same_tanks():
-    results = compare(np.broadcast_to(food_chaser(), (10, 278)), MINNOW, WORLD, 10, 300, seed=3)
+    results = compare(
+        np.broadcast_to(food_chaser(), (10, FISH_BRAIN.genome_size)), MINNOW, WORLD, 10, 300, seed=3
+    )
 
     assert results["evolved"] == results["food chaser"]
     assert results["food chaser"].meals > results["random"].meals

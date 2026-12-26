@@ -1,11 +1,11 @@
 import numpy as np
 
 from aquarium.config import Species, WorldConfig
-from aquarium.world import Fish, Food
+from aquarium.world import Fish, Food, height_above_floor
 
 SECTORS = 5
 WALL_DIRECTIONS = np.array([-np.pi / 2, 0, np.pi / 2])
-INPUT_COUNT = 3 * SECTORS + len(WALL_DIRECTIONS) + 2
+INPUT_COUNT = 3 * SECTORS + len(WALL_DIRECTIONS) + 5
 
 
 def sense(fish: Fish, food: Food, species: Species, world: WorldConfig) -> np.ndarray:
@@ -22,7 +22,16 @@ def assemble(
 ) -> np.ndarray:
     others = fish.alive[..., None, :] & ~np.eye(fish.energy.shape[-1], dtype=bool)
     seen_kin = look(fish, fish.position, others, species)
-    body = np.stack([fish.energy / species.max_energy, fish.speed / species.max_speed], axis=-1)
+    body = np.stack(
+        [
+            fish.energy / species.max_energy,
+            fish.speed / species.max_speed,
+            height_above_floor(fish, species, world),
+            np.sin(fish.heading),
+            np.cos(fish.heading),
+        ],
+        axis=-1,
+    )
 
     return np.concatenate(
         [seen_food, seen_threats, seen_kin, feel_walls(fish, species, world), body], axis=-1

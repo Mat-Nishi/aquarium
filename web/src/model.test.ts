@@ -2,6 +2,8 @@ import { expect, test } from "vitest";
 import model from "../public/models/ecosystem.json";
 import { species } from "./sim/config";
 import { checkModel, populations } from "./model";
+import { genomeSize } from "./sim/brain";
+import { FISH_BRAIN } from "./sim/fishBrain";
 
 test("the bundled model matches the simulation", () => {
   expect(() => checkModel(model)).not.toThrow();
@@ -9,7 +11,7 @@ test("the bundled model matches the simulation", () => {
   for (const [name, count] of Object.entries(model.counts)) {
     expect(species[name]).toBeDefined();
     expect(latest[name]!.length).toBeGreaterThanOrEqual(count);
-    expect(latest[name]![0]).toHaveLength(278);
+    expect(latest[name]![0]).toHaveLength(genomeSize(FISH_BRAIN));
   }
 });
 

@@ -9,7 +9,6 @@ from aquarium.world import (
     Food,
     burn_energy,
     eat,
-    limit_pitch,
     random_fish,
     random_food,
     random_spawn_x,
@@ -196,35 +195,30 @@ def test_batched_tanks_run_independently():
         np.testing.assert_array_equal(meals[i], alone_meals)
 
 
-LEVEL = replace(SPECIES, max_pitch=0.35)
+DWELLER = replace(SPECIES, height_cost=0.06, tilt_cost=0.03)
 
 
-def test_fish_without_a_tilt_limit_can_point_anywhere():
-    heading = np.array([0.0, 1.5, 3.0, -1.5, 7.0])
-
-    np.testing.assert_array_equal(limit_pitch(heading, SPECIES), heading)
-
-
-def test_a_gentle_tilt_is_kept_either_way_round():
-    heading = np.array([0.2, -0.3, np.pi - 0.2, np.pi + 0.3])
-
-    np.testing.assert_allclose(np.sin(limit_pitch(heading, LEVEL)), np.sin(heading), atol=1e-12)
-    np.testing.assert_allclose(np.cos(limit_pitch(heading, LEVEL)), np.cos(heading), atol=1e-12)
+def cost_at(species, y, heading=0.0):
+    fish = Fish(np.array([[500.0, y]]), np.array([heading]), np.zeros(1), np.ones(1))
+    return (1 - burn_energy(fish, species, WORLD).energy[0]) / WORLD.time_step
 
 
-def test_turning_past_the_tilt_limit_turns_the_fish_around():
-    climbing_right = np.array([-0.45])
+def test_height_costs_nothing_on_the_floor_and_most_at_the_top():
+    floor = WORLD.height - DWELLER.radius
+    middle = (floor + DWELLER.radius) / 2
 
-    turned = limit_pitch(climbing_right, LEVEL)
+    assert cost_at(DWELLER, floor) == pytest.approx(DWELLER.resting_cost)
+    assert cost_at(DWELLER, DWELLER.radius) == pytest.approx(DWELLER.resting_cost + 0.06)
+    assert cost_at(DWELLER, middle) == pytest.approx(DWELLER.resting_cost + 0.06 / 4)
 
-    assert np.cos(turned[0]) < 0
-    assert np.sin(turned[0]) == pytest.approx(-np.sin(0.35))
+
+def test_facing_up_or_down_costs_more_than_swimming_level():
+    floor = WORLD.height - DWELLER.radius
+
+    assert cost_at(DWELLER, floor, np.pi) == pytest.approx(DWELLER.resting_cost)
+    assert cost_at(DWELLER, floor, np.pi / 2) == pytest.approx(DWELLER.resting_cost + 0.03)
+    assert cost_at(DWELLER, floor, -np.pi / 4) == pytest.approx(DWELLER.resting_cost + 0.015)
 
 
-def test_a_level_fish_never_points_steeper_than_its_limit():
-    rng = np.random.default_rng(0)
-    fish = random_fish((50,), LEVEL, WORLD, rng)
-    for _ in range(200):
-        fish = swim(fish, rng.uniform(-1, 1, size=(50, 2)), LEVEL, WORLD)
-        pitch = np.arctan2(np.sin(fish.heading), np.abs(np.cos(fish.heading)))
-        assert np.abs(pitch).max() <= 0.35 + 1e-12
+def test_species_without_these_costs_pay_the_same_everywhere():
+    assert cost_at(SPECIES, SPECIES.radius, np.pi / 2) == pytest.approx(SPECIES.resting_cost)

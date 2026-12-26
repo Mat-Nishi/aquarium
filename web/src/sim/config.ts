@@ -29,7 +29,8 @@ export interface Species {
   readonly vision_range: number;
   readonly eats: string;
   readonly max_energy: number;
-  readonly max_pitch: number;
+  readonly height_cost: number;
+  readonly tilt_cost: number;
   readonly meal_energy: number;
   readonly catch_cooldown: number;
   readonly confusion: number;
@@ -42,6 +43,8 @@ export interface EcosystemRules {
     readonly count: number;
     readonly max_energy: number;
     readonly energy_scale: number;
+    readonly slowest_sink: number;
+    readonly fastest_sink: number;
   };
   readonly carcass: {
     readonly energy_per_mass: number;
@@ -53,7 +56,8 @@ export interface EcosystemRules {
 export const SPECIES_DEFAULTS = {
   eats: "food",
   max_energy: 1,
-  max_pitch: Math.PI / 2,
+  height_cost: 0,
+  tilt_cost: 0,
   meal_energy: 0,
   catch_cooldown: 0,
   confusion: 0,

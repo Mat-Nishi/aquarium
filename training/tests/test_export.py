@@ -32,7 +32,7 @@ def test_export_keeps_the_fittest_fish_of_each_generation(tmp_path):
     model = json.loads(destination.read_text())
     assert model["version"] == FORMAT_VERSION
     assert model["species"] == "minnow"
-    assert model["brain"] == {"inputs": 20, "hidden": 12, "outputs": 2}
+    assert model["brain"] == {"inputs": FISH_BRAIN.inputs, "hidden": 12, "outputs": 2}
     assert [snapshot["generation"] for snapshot in model["generations"]] == [0, 10]
     assert model["generations"][1]["fitness"] == [15, 14, 13]
 
@@ -64,7 +64,7 @@ def test_ecosystem_export_keeps_the_fittest_of_every_species(tmp_path):
     model = json.loads(destination.read_text())
     assert model["version"] == ECOSYSTEM_FORMAT_VERSION
     assert model["counts"] == counts
-    assert model["brain"] == {"inputs": 20, "hidden": 12, "outputs": 2}
+    assert model["brain"] == {"inputs": FISH_BRAIN.inputs, "hidden": 12, "outputs": 2}
     last = model["generations"][1]
     assert last["generation"] == 10
     assert len(last["species"]["minnow"]["genomes"]) == SPARES * 3

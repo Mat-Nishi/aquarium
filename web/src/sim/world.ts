@@ -51,7 +51,7 @@ export function swim(
   }
   const [turn, thrust] = action as [number, number];
   const throttle = (thrust + 1) / 2;
-  fish.heading = limitPitch(fish.heading + turn * species.turn_rate * world.time_step, species);
+  fish.heading += turn * species.turn_rate * world.time_step;
   fish.speed += (throttle * species.max_speed - fish.speed) * species.drag * world.time_step;
   fish.x = clamp(
     fish.x + Math.cos(fish.heading) * fish.speed * world.time_step,
@@ -65,18 +65,27 @@ export function swim(
   );
 }
 
+export function heightAboveFloor(fish: Fish, species: Species, world: WorldConfig): number {
+  const floor = world.height - species.radius;
+  return clamp((floor - fish.y) / (floor - species.radius), 0, 1);
+}
+
 export function burnEnergy(fish: Fish, species: Species, world: WorldConfig): void {
   const effort = (fish.speed / species.max_speed) ** 2;
-  const cost = (species.resting_cost + species.swimming_cost * effort) * world.time_step;
+  const height = heightAboveFloor(fish, species, world);
+  const tilt = Math.sin(fish.heading) ** 2;
+  const cost =
+    (species.resting_cost +
+      species.swimming_cost * effort +
+      species.height_cost * height ** 2 +
+      species.tilt_cost * tilt) *
+    world.time_step;
   fish.energy = Math.max(fish.energy - cost, 0);
 }
 
-export function sink(food: Food, world: WorldConfig): void {
+export function sink(food: Food, world: WorldConfig, speed = world.food.sink_speed): void {
   if (isAvailable(food)) {
-    food.y = Math.min(
-      food.y + world.food.sink_speed * world.time_step,
-      world.height - world.food.radius,
-    );
+    food.y = Math.min(food.y + speed * world.time_step, world.height - world.food.radius);
   }
   food.age += world.time_step;
 }
@@ -113,15 +122,6 @@ export function regrow(food: Food, spawnX: number, world: WorldConfig, spawnY = 
   food.x = spawnX;
   food.y = spawnY;
   food.age = -world.food.regrow_time;
-}
-
-export function limitPitch(heading: number, species: Species): number {
-  if (species.max_pitch >= Math.PI / 2) return heading;
-  let facingRight = Math.cos(heading) >= 0;
-  let pitch = Math.atan2(Math.sin(heading), Math.abs(Math.cos(heading)));
-  if (Math.abs(pitch) > species.max_pitch) facingRight = !facingRight;
-  pitch = clamp(pitch, -species.max_pitch, species.max_pitch);
-  return facingRight ? pitch : Math.PI - pitch;
 }
 
 function clamp(value: number, low: number, high: number): number {

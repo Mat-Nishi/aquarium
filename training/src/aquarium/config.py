@@ -1,5 +1,4 @@
 import json
-import math
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -40,7 +39,8 @@ class Species:
     confusion: float = 0.0
     confusion_radius: float = 0.0
     max_energy: float = 1.0
-    max_pitch: float = math.pi / 2
+    height_cost: float = 0.0
+    tilt_cost: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -55,6 +55,8 @@ class PelletConfig:
     count: int
     max_energy: float
     energy_scale: float
+    slowest_sink: float
+    fastest_sink: float
 
 
 @dataclass(frozen=True)

@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { SPECIES_DEFAULTS, type Species, type WorldConfig } from "./config";
 import { feelWalls } from "./sensors";
-import { type Fish, type Food, eat, limitPitch, step, swim } from "./world";
+import { type Fish, type Food, burnEnergy, eat, step } from "./world";
 
 const world: WorldConfig = {
   width: 1000,
@@ -51,24 +51,29 @@ test("a wall alongside the fish is not felt ahead", () => {
   expect(feelWalls(fishAt(10, 10), species, world)).toEqual([1, 0, 0]);
 });
 
-const level: Species = { ...species, max_pitch: 0.35 };
+const dweller: Species = { ...species, height_cost: 0.06, tilt_cost: 0.03 };
+const floor = world.height - dweller.radius;
 
-test("fish without a tilt limit can point anywhere", () => {
-  for (const heading of [0, 1.5, 3, -1.5, 7]) expect(limitPitch(heading, species)).toBe(heading);
+function costAt(body: Species, y: number, heading = 0): number {
+  const fish = { ...fishAt(500, y, heading), energy: 1 };
+  burnEnergy(fish, body, world);
+  return (1 - fish.energy) / world.time_step;
+}
+
+test("height costs nothing on the floor and most at the top", () => {
+  expect(costAt(dweller, floor)).toBeCloseTo(dweller.resting_cost, 12);
+  expect(costAt(dweller, dweller.radius)).toBeCloseTo(dweller.resting_cost + 0.06, 12);
+  expect(costAt(dweller, (floor + dweller.radius) / 2)).toBeCloseTo(
+    dweller.resting_cost + 0.015,
+    12,
+  );
 });
 
-test("turning past the tilt limit turns the fish around", () => {
-  const turned = limitPitch(-0.45, level);
-
-  expect(Math.cos(turned)).toBeLessThan(0);
-  expect(Math.sin(turned)).toBeCloseTo(-Math.sin(0.35), 12);
+test("facing up or down costs more than swimming level", () => {
+  expect(costAt(dweller, floor, Math.PI)).toBeCloseTo(dweller.resting_cost, 12);
+  expect(costAt(dweller, floor, Math.PI / 2)).toBeCloseTo(dweller.resting_cost + 0.03, 12);
 });
 
-test("a level fish never points steeper than its limit", () => {
-  const fish = fishAt(500, 250, 1.4);
-  for (let i = 0; i < 200; i++) {
-    swim(fish, [Math.sin(i), 0.5], level, world);
-    const pitch = Math.atan2(Math.sin(fish.heading), Math.abs(Math.cos(fish.heading)));
-    expect(Math.abs(pitch)).toBeLessThanOrEqual(0.35 + 1e-12);
-  }
+test("species without these costs pay the same everywhere", () => {
+  expect(costAt(species, species.radius, Math.PI / 2)).toBeCloseTo(species.resting_cost, 12);
 });

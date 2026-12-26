@@ -3,7 +3,9 @@
   "pellets": {
     "count": 20,
     "max_energy": 5,
-    "energy_scale": 2.9
+    "energy_scale": 2.9,
+    "slowest_sink": 15,
+    "fastest_sink": 30
   },
   "carcass": {
     "energy_per_mass": 0.001,
