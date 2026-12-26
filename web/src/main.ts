@@ -20,12 +20,18 @@ async function start(): Promise<void> {
 
   const host = document.querySelector<HTMLElement>("#tank")!;
   const app = new Application();
-  await app.init({ resizeTo: host, backgroundAlpha: 0, antialias: true });
+  await app.init({
+    resizeTo: host,
+    backgroundAlpha: 0,
+    antialias: true,
+    resolution: Math.min(window.devicePixelRatio, 2),
+    autoDensity: true,
+  });
   host.appendChild(app.canvas);
 
-  const scene = new Scene(tank, worldConfig);
+  const scene = new Scene(tank, worldConfig, app.renderer);
   app.stage.addChild(scene.root);
-  const fit = () => scene.fit(app.screen.width, app.screen.height, worldConfig);
+  const fit = () => scene.fit(app.screen.width, app.screen.height);
   app.renderer.on("resize", fit);
   fit();
 
@@ -35,8 +41,10 @@ async function start(): Promise<void> {
 
   let pending = 0;
   app.ticker.add((ticker) => {
+    const seconds = Math.min(ticker.deltaMS / 1000, 0.1);
+    const simulated = controls.paused ? 0 : seconds * controls.speed;
     if (!controls.paused) {
-      pending += (ticker.deltaMS / 1000) * controls.speed;
+      pending += simulated;
       let steps = 0;
       while (pending >= worldConfig.time_step && steps < MAX_STEPS_PER_FRAME) {
         tank.advance();
@@ -45,7 +53,7 @@ async function start(): Promise<void> {
       }
       pending = Math.min(pending, worldConfig.time_step);
     }
-    scene.update(pending / worldConfig.time_step);
+    scene.update(pending / worldConfig.time_step, simulated, seconds);
     controls.show(
       Object.entries(model.counts).map(([name, count]) => ({
         name,
