@@ -37,17 +37,19 @@ export class Inspector {
   }
 
   get open(): boolean {
-    return !this.panel.hidden;
+    return this.panel.classList.contains("open");
   }
 
   show(title: string): void {
     this.title.textContent = title;
-    this.panel.hidden = false;
+    this.panel.classList.add("open");
+    this.panel.inert = false;
     this.sinceDrawn = Infinity;
   }
 
   hide(): void {
-    this.panel.hidden = true;
+    this.panel.classList.remove("open");
+    this.panel.inert = true;
   }
 
   update(reading: Reading, seconds: number): void {

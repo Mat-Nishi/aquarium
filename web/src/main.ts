@@ -10,6 +10,7 @@ import { createControls } from "./ui/controls";
 import { Inspector } from "./ui/inspector";
 
 const MAX_STEPS_PER_FRAME = 8;
+const RESIZE_SETTLE_MS = 120;
 
 async function start(): Promise<void> {
   const model = await loadModel(`${import.meta.env.BASE_URL}models/ecosystem.json`);
@@ -32,7 +33,11 @@ async function start(): Promise<void> {
     autoDensity: true,
   });
   host.appendChild(app.canvas);
-  new ResizeObserver(() => app.resize()).observe(host);
+  let settle = 0;
+  new ResizeObserver(() => {
+    clearTimeout(settle);
+    settle = window.setTimeout(() => app.resize(), RESIZE_SETTLE_MS);
+  }).observe(host);
   app.canvas.style.touchAction = "manipulation";
   app.renderer.events.autoPreventDefault = false;
 
@@ -75,7 +80,7 @@ async function start(): Promise<void> {
       }
       pending = Math.min(pending, worldConfig.time_step);
     }
-    scene.update(pending / worldConfig.time_step, simulated, seconds);
+    scene.update(pending / worldConfig.time_step, simulated, controls.paused ? 0 : seconds);
     if (target && !lost) {
       const one = tank.state.fish[target.name]![target.index]!;
       const inputs = tank.senses[target.name]?.[target.index];

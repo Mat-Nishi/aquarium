@@ -9,35 +9,56 @@
   <body>
     <main class="layout">
       <section class="stage">
-        <div id="tank" aria-label="Simulated aquarium"></div>
-        <form class="controls" onsubmit="return false;">
-          <label class="generation">
-            <span>Brains from generation <output id="generation-shown"></output></span>
-            <input id="generation" type="range" min="0" step="1" list="generation-marks" />
-            <datalist id="generation-marks"></datalist>
-          </label>
-          <div class="speed" role="group" aria-label="Speed">
-            <button type="button" data-speed="0.5" aria-pressed="false">0.5×</button>
-            <button type="button" data-speed="1" aria-pressed="true">1×</button>
-            <button type="button" data-speed="2" aria-pressed="false">2×</button>
-            <button type="button" data-speed="4" aria-pressed="false">4×</button>
+        <div id="tank" aria-label="Simulated aquarium">
+          <div class="menu">
+            <button
+              id="menu-toggle"
+              class="glass"
+              type="button"
+              aria-expanded="false"
+              aria-controls="menu-panel"
+              aria-label="Settings"
+            >
+              <span class="bars" aria-hidden="true"><i></i><i></i><i></i></span>
+            </button>
+            <span id="paused-badge" class="badge glass" hidden>Paused</span>
+            <form id="menu-panel" class="controls glass" onsubmit="return false;" inert>
+              <label class="generation">
+                <span>Brains from generation <output id="generation-shown"></output></span>
+                <input id="generation" type="range" min="0" step="1" list="generation-marks" />
+                <datalist id="generation-marks"></datalist>
+              </label>
+              <div class="row">
+                <div class="speed" role="group" aria-label="Speed">
+                  <button type="button" data-speed="0.5" aria-pressed="false">0.5×</button>
+                  <button type="button" data-speed="1" aria-pressed="true">1×</button>
+                  <button type="button" data-speed="2" aria-pressed="false">2×</button>
+                  <button type="button" data-speed="4" aria-pressed="false">4×</button>
+                </div>
+                <button id="pause" type="button">Pause</button>
+              </div>
+            </form>
           </div>
-          <button id="pause" type="button">Pause</button>
-        </form>
+        </div>
         <p id="stats" aria-live="off"></p>
         <p class="hint">Click or tap a fish to look inside its brain.</p>
       </section>
-      <aside id="inspector" hidden aria-labelledby="inspector-title">
-        <header>
-          <h2 id="inspector-title"></h2>
-          <button id="inspector-close" type="button" aria-label="Close">×</button>
-        </header>
-        <p id="inspector-status"></p>
-        <canvas id="brain"></canvas>
-        <p class="legend">
-          <span class="positive">Orange</span> pushes the next neuron up,
-          <span class="negative">blue</span> pushes it down. Thicker lines matter more right now.
-        </p>
+      <aside id="inspector" aria-labelledby="inspector-title" inert>
+        <div class="fold">
+          <div class="sheet">
+            <header>
+              <h2 id="inspector-title"></h2>
+              <button id="inspector-close" type="button" aria-label="Close">×</button>
+            </header>
+            <p id="inspector-status"></p>
+            <canvas id="brain"></canvas>
+            <p class="legend">
+              <span class="positive">Orange</span> pushes the next neuron up,
+              <span class="negative">blue</span> pushes it down. Thicker lines matter more right
+              now.
+            </p>
+          </div>
+        </div>
       </aside>
     </main>
     <script type="module" src="/src/main.ts"></script>

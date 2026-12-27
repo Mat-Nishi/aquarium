@@ -15,20 +15,20 @@ body {
 }
 
 .layout {
+  --ease: cubic-bezier(0.22, 0.8, 0.24, 1);
+  --open-time: 0.4s;
   display: flex;
-  flex-wrap: wrap;
-  gap: 1rem;
   padding: 1rem 1.25rem;
   box-sizing: border-box;
 }
 
 .stage {
-  flex: 1 1 36rem;
+  flex: 1 1 0;
   min-width: 0;
 }
 
 .stage > * {
-  width: min(100%, calc((100dvh - 9rem) * 16 / 9));
+  width: min(100%, calc((100dvh - 6.5rem) * 16 / 9));
   margin-inline: auto;
   box-sizing: border-box;
 }
@@ -42,21 +42,124 @@ body {
 #tank canvas {
   position: absolute;
   inset: 0;
+  width: 100% !important;
+  height: 100% !important;
+}
+
+.menu {
+  position: absolute;
+  top: 0.6rem;
+  left: 0.6rem;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.glass {
+  background: rgba(4, 22, 36, 0.62);
+  border: 1px solid rgba(160, 210, 235, 0.18);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+#menu-toggle {
+  display: grid;
+  place-items: center;
+  width: 2.4rem;
+  height: 2.4rem;
+  padding: 0;
+  border-radius: 0.6rem;
+  transition: background 0.2s;
+}
+
+#menu-toggle:hover {
+  background: rgba(10, 40, 60, 0.8);
+}
+
+.bars {
+  display: grid;
+  gap: 4px;
+  width: 18px;
+}
+
+.bars i {
+  display: block;
+  height: 2px;
+  border-radius: 1px;
+  background: currentColor;
+  transition:
+    transform var(--open-time) var(--ease),
+    opacity 0.2s;
+}
+
+[aria-expanded="true"] .bars i:nth-child(1) {
+  transform: translateY(6px) rotate(45deg);
+}
+
+[aria-expanded="true"] .bars i:nth-child(2) {
+  opacity: 0;
+}
+
+[aria-expanded="true"] .bars i:nth-child(3) {
+  transform: translateY(-6px) rotate(-45deg);
+}
+
+.badge {
+  padding: 0.25rem 0.6rem;
+  border-radius: 1rem;
+  font-size: 0.8rem;
+  color: var(--accent);
+}
+
+.badge[hidden] {
+  display: none;
 }
 
 .controls {
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  left: 0;
+  display: grid;
+  gap: 0.9rem;
+  width: min(21rem, calc(100vw - 4rem));
+  padding: 0.85rem 0.95rem 0.95rem;
+  box-sizing: border-box;
+  border-radius: 0.7rem;
+  transform-origin: 1.2rem -0.5rem;
+  opacity: 0;
+  transform: translateY(-0.4rem) scale(0.94);
+  visibility: hidden;
+  transition:
+    opacity 0.25s,
+    transform var(--open-time) var(--ease),
+    visibility 0s var(--open-time);
+}
+
+.menu.open .controls {
+  opacity: 1;
+  transform: none;
+  visibility: visible;
+  transition:
+    opacity 0.25s,
+    transform var(--open-time) var(--ease),
+    visibility 0s;
+}
+
+.controls .row {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.75rem 1.5rem;
-  align-items: center;
-  margin-top: 0.9rem;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+.controls button {
+  padding: 0.3rem 0.65rem;
 }
 
 .generation {
   display: grid;
   gap: 0.3rem;
-  flex: 1 1 14rem;
-  max-width: 22rem;
   font-size: 0.95rem;
 }
 
@@ -107,7 +210,7 @@ button {
   display: flex;
   flex-wrap: wrap;
   gap: 0.4rem 1.25rem;
-  margin-top: 0.9rem;
+  margin-top: 0.75rem;
   margin-bottom: 0;
   font-size: 0.9rem;
   color: var(--muted);
@@ -145,18 +248,31 @@ button {
 }
 
 #inspector {
-  flex: 0 1 22rem;
-  min-width: min(100%, 19rem);
+  flex: 0 0 auto;
+  align-self: flex-start;
+  width: 0;
+  margin-left: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition:
+    width var(--open-time) var(--ease),
+    margin var(--open-time) var(--ease),
+    opacity 0.3s;
+}
+
+#inspector.open {
+  width: 22rem;
+  margin-left: 1rem;
+  opacity: 1;
+}
+
+.sheet {
+  width: 22rem;
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 0.6rem;
   padding: 0.9rem 1rem;
   box-sizing: border-box;
-  align-self: flex-start;
-}
-
-#inspector[hidden] {
-  display: none;
 }
 
 #inspector header {
@@ -200,4 +316,43 @@ button {
 
 .negative {
   color: #5aaaff;
+}
+
+@media (max-width: 48rem) {
+  .layout {
+    flex-direction: column;
+  }
+
+  #inspector {
+    align-self: stretch;
+    display: grid;
+    grid-template-rows: 0fr;
+    width: auto;
+    transition:
+      grid-template-rows var(--open-time) var(--ease),
+      margin var(--open-time) var(--ease),
+      opacity 0.3s;
+  }
+
+  #inspector.open {
+    grid-template-rows: 1fr;
+    width: auto;
+    margin-left: 0;
+    margin-top: 1rem;
+  }
+
+  .fold {
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .sheet {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .layout * {
+    transition-duration: 0s !important;
+  }
 }
