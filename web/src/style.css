@@ -349,9 +349,3 @@ button {
     width: 100%;
   }
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .layout * {
-    transition-duration: 0s !important;
-  }
-}
