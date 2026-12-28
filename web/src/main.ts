@@ -53,18 +53,31 @@ async function start(): Promise<void> {
     target = picked;
     lost = false;
     scene.select(picked);
+    controls.mark(picked?.name ?? null);
     if (picked) inspector.show(`${picked.name} #${picked.index + 1}`);
     else inspector.hide();
+  };
+  const cycle = (name: string, step: number) => {
+    const fish = tank.state.fish[name]!;
+    const from = target?.name === name ? target.index : -step;
+    for (let k = 1; k <= fish.length; k++) {
+      const index = (((from + step * k) % fish.length) + fish.length) % fish.length;
+      if (isAlive(fish[index]!)) return choose({ name, index });
+    }
   };
   const inspector = new Inspector(FISH_BRAIN, () => choose(null));
   scene.listen((picked) => {
     if (picked || inspector.open) choose(picked);
   });
 
-  const controls = createControls(model.generations, (snapshot) => {
-    tank.restock(populations(snapshot));
-    choose(null);
-  });
+  const controls = createControls(
+    model.generations,
+    (snapshot) => {
+      tank.restock(populations(snapshot));
+      choose(null);
+    },
+    cycle,
+  );
 
   let pending = 0;
   app.ticker.add((ticker) => {
