@@ -15,6 +15,7 @@ from aquarium.ecosystem_evaluation import Report, observe
 class Lessons:
     inputs: np.ndarray
     targets: np.ndarray
+    tanks: np.ndarray
 
 
 @dataclass(frozen=True)
@@ -56,6 +57,7 @@ def record(
     prey = [body.eats for body in species.values() if body.eats in counts]
     seen: dict[str, list[np.ndarray]] = {name: [] for name in counts}
     done: dict[str, list[np.ndarray]] = {name: [] for name in counts}
+    where: dict[str, list[np.ndarray]] = {name: [] for name in counts}
 
     for _ in range(steps):
         senses = sense_ecosystem(tank, species, world)
@@ -64,12 +66,14 @@ def record(
             alive = tank.fish[name].alive
             seen[name].append(senses[name][alive])
             done[name].append(actions[name][alive])
+            where[name].append(np.nonzero(alive)[0])
         rolls = {name: rng.random((tanks, counts[name])) for name in prey}
         spawn = random_spawn((tanks,), world, rules, rng)
         tank, _ = step_ecosystem(tank, actions, spawn, rolls, species, world, rules)
 
     return {
-        name: Lessons(np.concatenate(seen[name]), np.concatenate(done[name])) for name in counts
+        name: Lessons(*(np.concatenate(part[name]) for part in (seen, done, where)))
+        for name in counts
     }
 
 
@@ -80,9 +84,7 @@ def imitate(
     on_epoch: Callable[[Epoch], None] = lambda _: None,
 ) -> tuple[np.ndarray, list[Epoch]]:
     rng = np.random.default_rng(course.seed)
-    order = rng.permutation(len(lessons.inputs))
-    cut = int(len(order) * (1 - course.held_out))
-    train, held = order[:cut], order[cut:]
+    train, held = split_by_tank(lessons.tanks, course.held_out, rng)
     genome = random_genomes(shape, (), rng)
     optimiser = Adam(learning_rate=course.learning_rate)
     history = []
@@ -101,6 +103,17 @@ def imitate(
         history.append(epoch)
         on_epoch(epoch)
     return genome, history
+
+
+def split_by_tank(
+    tanks: np.ndarray, held_out: float, rng: np.random.Generator
+) -> tuple[np.ndarray, np.ndarray]:
+    names = rng.permutation(np.unique(tanks))
+    if len(names) < 2:
+        raise ValueError("holding back a tank needs at least two recorded tanks")
+    count = min(max(1, round(len(names) * held_out)), len(names) - 1)
+    held = np.isin(tanks, names[:count])
+    return np.flatnonzero(~held), np.flatnonzero(held)
 
 
 def error(shape: BrainShape, genome: np.ndarray, lessons: Lessons, rows: np.ndarray) -> float:

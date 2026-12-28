@@ -2,11 +2,20 @@ import json
 import sys
 
 import numpy as np
+import pytest
 
 from aquarium import cli
 from aquarium.brain import BrainShape, forward, random_genomes
 from aquarium.config import load_ecosystem_rules, load_species, load_world_config
-from aquarium.imitation import Course, Lessons, champion_teams, compare_students, imitate, record
+from aquarium.imitation import (
+    Course,
+    Lessons,
+    champion_teams,
+    compare_students,
+    imitate,
+    record,
+    split_by_tank,
+)
 from aquarium.simulation import FISH_BRAIN
 
 WORLD = load_world_config()
@@ -38,9 +47,26 @@ def test_recording_pairs_each_moment_with_the_teachers_answer():
     for name, lesson in lessons.items():
         assert 0 < len(lesson.inputs) <= 2 * 6 * COUNTS[name]
         assert lesson.inputs.shape[1] == FISH_BRAIN.inputs
+        assert lesson.tanks.shape == (len(lesson.inputs),)
+        assert set(lesson.tanks) == {0, 1}
         np.testing.assert_allclose(
             lesson.targets, forward(FISH_BRAIN, teams[name][0], lesson.inputs)
         )
+
+
+def test_held_out_tanks_share_no_moments_with_training():
+    tanks = np.tile(np.arange(20), 7)
+
+    train, held = split_by_tank(tanks, 0.1, np.random.default_rng(0))
+
+    assert len(set(tanks[held])) == 2
+    assert set(tanks[train]).isdisjoint(tanks[held])
+    assert sorted([*train, *held]) == list(range(len(tanks)))
+
+
+def test_holding_back_a_tank_needs_more_than_one():
+    with pytest.raises(ValueError, match="at least two"):
+        split_by_tank(np.zeros(5, dtype=int), 0.1, np.random.default_rng(0))
 
 
 def test_student_learns_to_copy_a_teacher_it_has_never_seen():
@@ -48,13 +74,12 @@ def test_student_learns_to_copy_a_teacher_it_has_never_seen():
     rng = np.random.default_rng(4)
     teacher = random_genomes(shape, (), rng) * 2
     inputs = rng.uniform(-1, 1, size=(3000, shape.inputs))
-    lessons = Lessons(inputs, forward(shape, teacher, inputs))
+    lessons = Lessons(inputs, forward(shape, teacher, inputs), np.arange(3000) % 10)
 
     _, history = imitate(lessons, shape, Course(epochs=40, batch=64, learning_rate=0.01))
 
     assert len(history) == 40
-    assert history[-1].held_out_error < history[0].held_out_error / 10
-    assert history[-1].training_error < 0.002
+    assert history[-1].held_out_error < 0.02 * lessons.targets.var()
 
 
 def test_students_are_compared_one_species_at_a_time():

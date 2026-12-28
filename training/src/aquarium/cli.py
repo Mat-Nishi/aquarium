@@ -204,6 +204,7 @@ def run_imitation(args: argparse.Namespace) -> None:
         args.destination / "lessons.npz",
         **{f"{name}_inputs": lesson.inputs for name, lesson in lessons.items()},
         **{f"{name}_targets": lesson.targets for name, lesson in lessons.items()},
+        **{f"{name}_tanks": lesson.tanks for name, lesson in lessons.items()},
     )
     print(
         f"recorded {checkpoint.name}: "
