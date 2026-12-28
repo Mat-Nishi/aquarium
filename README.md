@@ -53,6 +53,7 @@ viewer that runs the simulation live. Both sides read the same constants from
 - [x] Live browser demo
 - [x] Predators and bottom feeders that evolve together
 - [x] Brain inspector and generation slider
+- [x] Hand-written backpropagation that copies the evolved champions
 - [ ] Reinforcement learning, compared with evolution
 
 ## Development
