@@ -77,6 +77,7 @@ export class Scene {
   private readonly plants: Plants[];
   private readonly ripples: Ripples;
   private readonly focus = new Graphics();
+  private readonly halo: Sprite;
   private selected: Target | null = null;
   private pressed: Target | null = null;
   private blend = 0;
@@ -92,6 +93,10 @@ export class Scene {
     const floor = config.height - SAND_DEPTH + 4;
     const shade = softSpot(renderer, 0x000000);
     const glow = softSpot(renderer, 0xfff6d8);
+    this.halo = new Sprite(softSpot(renderer, 0xd6f4ff));
+    this.halo.anchor.set(0.5);
+    this.halo.blendMode = "add";
+    this.halo.visible = false;
 
     const back = new Plants(renderer, BACK_PLANTS, floor - 4, config.width, random);
     const front = new Plants(renderer, FRONT_PLANTS, config.height + 6, config.width, random);
@@ -130,6 +135,7 @@ export class Scene {
       shadows,
       carcassLayer,
       this.food,
+      this.halo,
       fishLayer,
       this.bubbles.view,
       front.view,
@@ -170,8 +176,12 @@ export class Scene {
         swimmer.sprite.view.visible = swimmer.shadow.visible = alive;
         swimmer.sprite.swim(effort, simulated);
         swimmer.sprite.place(x, y, mix(before.heading, one.heading, blend));
+        const chosen = this.selected?.name === name && this.selected.index === i;
         swimmer.sprite.light(
-          0.8 + 0.25 * this.rays.brightness(x, y) - 0.1 * (y / this.config.height),
+          0.8 +
+            0.25 * this.rays.brightness(x, y) -
+            0.1 * (y / this.config.height) +
+            (chosen ? 0.15 : 0),
         );
         placeShadow(swimmer.shadow, x, y, body.radius * swimmer.sprite.variation.size, sandTop);
         swimmer.shadow.alpha *=
@@ -250,6 +260,7 @@ export class Scene {
 
   private drawFocus(blend: number): void {
     this.focus.clear();
+    this.halo.visible = false;
     const target = this.selected;
     if (!target) return;
     const one = this.tank.state.fish[target.name]![target.index]!;
@@ -257,6 +268,11 @@ export class Scene {
     if (!isAlive(one) || !senses) return;
     const body = this.tank.species[target.name]!;
     const { x, y, heading } = poseOf(this.tank, target, blend);
+    const size = this.swimmers[target.name]![target.index]!.sprite.variation.size;
+    this.halo.visible = true;
+    this.halo.position.set(x, y);
+    this.halo.width = this.halo.height = body.radius * size * 7;
+    this.halo.alpha = 0.5 + 0.12 * Math.sin(this.time * 3);
     const range = body.vision_range;
     const slice = body.vision_angle / SECTORS;
 
@@ -296,7 +312,9 @@ export class Scene {
       this.focus.moveTo(x, y).lineTo(x + Math.cos(angle) * range, y + Math.sin(angle) * range);
       this.focus.stroke({ width: 1 + 2 * wall, color: WALL, alpha: 0.25 + 0.6 * wall });
     });
-    this.focus.circle(x, y, body.radius * 2.2).stroke({ width: 2, color: 0xffffff, alpha: 0.85 });
+    this.focus
+      .circle(x, y, body.radius * size * 2.2)
+      .stroke({ width: 1.5, color: 0xffffff, alpha: 0.6 });
   }
 
   private dart(swimmer: Swimmer, speed: number, maxSpeed: number, simulated: number): number {
