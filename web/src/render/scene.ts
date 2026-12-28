@@ -31,12 +31,31 @@ const FOOD = 0xe8b04a;
 const FOOD_GLOW = 0xfff1c4;
 const THREAT = 0xff5a4a;
 const WALL = 0x7fe3ff;
-const TAP_REACH = 22;
+const TAP_REACH = 34;
+const BODY_REACH = 3;
+const TRAIL_SECONDS = 0.3;
+const LEAD_SECONDS = 0.1;
 const WALL_FEELERS = [-Math.PI / 2, 0, Math.PI / 2];
 
 export interface Target {
   readonly name: string;
   readonly index: number;
+}
+
+export interface Pose {
+  readonly x: number;
+  readonly y: number;
+  readonly heading: number;
+}
+
+export function poseOf(tank: EcosystemTank, target: Target, blend: number): Pose {
+  const one = tank.state.fish[target.name]![target.index]!;
+  const before = tank.previous[target.name]![target.index]!;
+  return {
+    x: mix(before.x, one.x, blend),
+    y: mix(before.y, one.y, blend),
+    heading: mix(before.heading, one.heading, blend),
+  };
 }
 
 interface Swimmer {
@@ -59,6 +78,8 @@ export class Scene {
   private readonly ripples: Ripples;
   private readonly focus = new Graphics();
   private selected: Target | null = null;
+  private pressed: Target | null = null;
+  private blend = 0;
   private onPick: (target: Target | null) => void = () => {};
   private time = 0;
 
@@ -116,13 +137,20 @@ export class Scene {
     );
     this.world.eventMode = "static";
     this.world.hitArea = new Rectangle(0, 0, config.width, config.height);
-    this.world.on("pointertap", (event) => this.pick(event));
+    this.world.on("pointerdown", (event) => {
+      this.pressed = this.pickAt(event);
+    });
+    this.world.on("pointertap", (event) => {
+      this.onPick(this.pressed ?? this.pickAt(event));
+      this.pressed = null;
+    });
     this.world.filters = [this.ripples.filter];
     this.root.addChild(this.world, frame(config), this.ripples.map);
   }
 
   update(blend: number, simulated: number, seconds: number): void {
     this.time += seconds;
+    this.blend = blend;
     this.rays.shimmer(this.time);
     this.caustics.dance(this.time, this.rays);
     this.bubbles.rise(seconds, this.time);
@@ -190,21 +218,34 @@ export class Scene {
     this.selected = target;
   }
 
-  private pick(event: FederatedPointerEvent): void {
+  private pickAt(event: FederatedPointerEvent): Target | null {
     const point = this.world.toLocal(event.global);
     let best: Target | null = null;
     let closest = Infinity;
     for (const [name, fish] of Object.entries(this.tank.state.fish)) {
-      const reach = Math.max(this.tank.species[name]!.radius * 2.5, TAP_REACH / this.root.scale.x);
+      const body = this.tank.species[name]!;
       fish.forEach((one, index) => {
-        const distance = Math.hypot(one.x - point.x, one.y - point.y);
-        if (isAlive(one) && distance < reach && distance < closest) {
-          closest = distance;
+        if (!isAlive(one)) return;
+        const size = this.swimmers[name]![index]!.sprite.variation.size;
+        const reach = Math.max(body.radius * size * BODY_REACH, TAP_REACH / this.root.scale.x);
+        const pose = poseOf(this.tank, { name, index }, this.blend);
+        const dx = Math.cos(pose.heading) * one.speed;
+        const dy = Math.sin(pose.heading) * one.speed;
+        const distance = toSegment(
+          point.x,
+          point.y,
+          pose.x - dx * TRAIL_SECONDS,
+          pose.y - dy * TRAIL_SECONDS,
+          pose.x + dx * LEAD_SECONDS,
+          pose.y + dy * LEAD_SECONDS,
+        );
+        if (distance < reach && distance / reach < closest) {
+          closest = distance / reach;
           best = { name, index };
         }
       });
     }
-    this.onPick(best);
+    return best;
   }
 
   private drawFocus(blend: number): void {
@@ -214,11 +255,8 @@ export class Scene {
     const one = this.tank.state.fish[target.name]![target.index]!;
     const senses = this.tank.senses[target.name]?.[target.index];
     if (!isAlive(one) || !senses) return;
-    const before = this.tank.previous[target.name]![target.index]!;
     const body = this.tank.species[target.name]!;
-    const x = mix(before.x, one.x, blend);
-    const y = mix(before.y, one.y, blend);
-    const heading = mix(before.heading, one.heading, blend);
+    const { x, y, heading } = poseOf(this.tank, target, blend);
     const range = body.vision_range;
     const slice = body.vision_angle / SECTORS;
 
@@ -305,6 +343,21 @@ function placeShadow(shadow: Sprite, x: number, y: number, radius: number, sandT
   shadow.width = radius * (4 + 5 * height);
   shadow.height = radius * (0.9 + 0.6 * height);
   shadow.alpha = 0.8 * (1 - height) ** 1.5 + 0.08;
+}
+
+export function toSegment(
+  px: number,
+  py: number,
+  ax: number,
+  ay: number,
+  bx: number,
+  by: number,
+): number {
+  const vx = bx - ax;
+  const vy = by - ay;
+  const length = vx * vx + vy * vy;
+  const t = length > 0 ? Math.min(1, Math.max(0, ((px - ax) * vx + (py - ay) * vy) / length)) : 0;
+  return Math.hypot(px - (ax + vx * t), py - (ay + vy * t));
 }
 
 function mix(from: number, to: number, blend: number): number {
