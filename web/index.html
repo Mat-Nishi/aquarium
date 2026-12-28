@@ -51,6 +51,19 @@
               <button id="inspector-close" type="button" aria-label="Close">×</button>
             </header>
             <p id="inspector-status"></p>
+            <section class="closeup">
+              <button
+                id="closeup-toggle"
+                type="button"
+                aria-expanded="true"
+                aria-controls="closeup-fold"
+              >
+                Close-up <span class="chevron" aria-hidden="true"></span>
+              </button>
+              <div id="closeup-fold" class="closeup-fold">
+                <div class="closeup-inner"><div id="closeup"></div></div>
+              </div>
+            </section>
             <canvas id="brain"></canvas>
             <p class="legend">
               <span class="positive">Orange</span> pushes the next neuron up,

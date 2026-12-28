@@ -215,10 +215,62 @@ button {
   color: var(--muted);
 }
 
-.tally b {
+.tally {
+  display: inline-flex;
+  align-items: center;
+}
+
+.tally .pick {
+  padding: 0.1rem 0.15rem;
+  margin-right: 0.3rem;
+  border: 0;
+  border-radius: 0.3rem;
+  background: none;
+  font-weight: 700;
   color: #d8e6ee;
   text-transform: capitalize;
-  margin-right: 0.35rem;
+  text-decoration: underline dotted rgba(216, 230, 238, 0.4);
+  text-underline-offset: 0.2em;
+}
+
+.tally .pick:hover {
+  color: var(--accent);
+}
+
+.tally .step {
+  width: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: none;
+  font-size: 1.1rem;
+  line-height: 1;
+  color: var(--accent);
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    width var(--slide),
+    opacity var(--slide),
+    visibility 0s 0.6s;
+}
+
+.tally.marked .step {
+  width: 1.2rem;
+  opacity: 1;
+  visibility: visible;
+  transition:
+    width var(--slide),
+    opacity var(--slide),
+    visibility 0s;
+}
+
+.tally.marked .pick {
+  margin-right: 0;
+  color: var(--accent);
+}
+
+.tally.marked .step:last-of-type {
+  margin-right: 0.3rem;
 }
 
 .tally::before {
@@ -296,6 +348,67 @@ button {
   margin: 0.4rem 0 0.8rem;
   font-size: 0.9rem;
   color: var(--muted);
+}
+
+.closeup {
+  margin-bottom: 0.8rem;
+}
+
+#closeup-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+#closeup-toggle:hover {
+  color: #d8e6ee;
+}
+
+.chevron {
+  width: 0.4rem;
+  height: 0.4rem;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: translateY(-0.1rem) rotate(45deg);
+  transition: transform var(--slide);
+}
+
+.closeup.folded .chevron {
+  transform: rotate(-45deg);
+}
+
+.closeup-fold {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows var(--slide);
+}
+
+.closeup.folded .closeup-fold {
+  grid-template-rows: 0fr;
+}
+
+.closeup-inner {
+  min-height: 0;
+  overflow: hidden;
+}
+
+#closeup {
+  position: relative;
+  margin-top: 0.45rem;
+  aspect-ratio: 16 / 6;
+  border-radius: 0.4rem;
+  overflow: hidden;
+  border: 1px solid var(--line);
+}
+
+#closeup canvas {
+  position: absolute;
+  inset: 0;
 }
 
 #brain {

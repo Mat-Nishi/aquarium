@@ -17,9 +17,10 @@ const TEXT = "#c9dbe6";
 const MUTED = "#7f98a8";
 const LABELS_WIDTH = 120;
 const TOP = 26;
-const ROW = 19;
-const GROUP_GAP = 7;
+const ROW = 16;
+const GROUP_GAP = 5;
 const REDRAW_EVERY = 0.1;
+const FOLDED_KEY = "closeup-folded";
 
 export class Inspector {
   private readonly panel = element<HTMLElement>("#inspector");
@@ -27,6 +28,8 @@ export class Inspector {
   private readonly status = element<HTMLElement>("#inspector-status");
   private readonly canvas = element<HTMLCanvasElement>("#brain");
   private readonly context = this.canvas.getContext("2d")!;
+  private readonly closeup = element<HTMLElement>(".closeup");
+  private readonly closeupToggle = element<HTMLButtonElement>("#closeup-toggle");
   private sinceDrawn = Infinity;
 
   constructor(
@@ -34,6 +37,20 @@ export class Inspector {
     onClose: () => void,
   ) {
     element<HTMLButtonElement>("#inspector-close").addEventListener("click", onClose);
+    this.fold(localStorage.getItem(FOLDED_KEY) === "1");
+    this.closeupToggle.addEventListener("click", () => {
+      this.fold(this.closeupShown);
+      localStorage.setItem(FOLDED_KEY, this.closeupShown ? "0" : "1");
+    });
+  }
+
+  private fold(folded: boolean): void {
+    this.closeup.classList.toggle("folded", folded);
+    this.closeupToggle.setAttribute("aria-expanded", String(!folded));
+  }
+
+  get closeupShown(): boolean {
+    return !this.closeup.classList.contains("folded");
   }
 
   get open(): boolean {

@@ -12,6 +12,7 @@ export interface Controls {
   readonly speed: number;
   readonly paused: boolean;
   show(tallies: readonly Tally[]): void;
+  mark(name: string | null): void;
 }
 
 const MEAL_WORDS: Record<string, string> = { barracuda: "caught" };
@@ -19,6 +20,7 @@ const MEAL_WORDS: Record<string, string> = { barracuda: "caught" };
 export function createControls(
   generations: readonly Snapshot[],
   onGeneration: (snapshot: Snapshot) => void,
+  onSpecies: (name: string, step: number) => void,
 ): Controls {
   const slider = element<HTMLInputElement>("#generation");
   const shown = element<HTMLOutputElement>("#generation-shown");
@@ -41,6 +43,16 @@ export function createControls(
   slider.addEventListener("change", () => onGeneration(generations[Number(slider.value)]!));
 
   const tallies = new Map<string, HTMLElement>();
+  let marked: string | null = null;
+  const button = (label: string, className: string, aria: string, step: number, name: string) => {
+    const made = document.createElement("button");
+    made.type = "button";
+    made.className = className;
+    made.textContent = label;
+    made.setAttribute("aria-label", aria);
+    made.addEventListener("click", () => onSpecies(name, step));
+    return made;
+  };
   const state = {
     speed: 1,
     paused: false,
@@ -50,14 +62,23 @@ export function createControls(
         if (!tally) {
           tally = document.createElement("span");
           tally.className = `tally ${name}`;
-          tally.append(document.createElement("b"), document.createElement("span"));
-          tally.firstChild!.textContent = name;
+          tally.classList.toggle("marked", name === marked);
+          tally.append(
+            button("‹", "step", `Previous ${name}`, -1, name),
+            button(name, "pick", `Inspect a ${name}`, 1, name),
+            button("›", "step", `Next ${name}`, 1, name),
+            document.createElement("span"),
+          );
           stats.append(tally);
           tallies.set(name, tally);
         }
         const text = `${alive}/${count} alive · ${Math.floor(meals)} ${MEAL_WORDS[name] ?? "eaten"}`;
         if (tally.lastChild!.textContent !== text) tally.lastChild!.textContent = text;
       }
+    },
+    mark: (name: string | null) => {
+      marked = name;
+      for (const [other, tally] of tallies) tally.classList.toggle("marked", other === name);
     },
   };
   for (const button of speeds) {
