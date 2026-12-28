@@ -11,9 +11,9 @@ import type { WorldConfig } from "../sim/config";
 import type { EcosystemTank } from "../sim/ecosystemTank";
 import { SECTORS } from "../sim/sensors";
 import { isAlive, isAvailable } from "../sim/world";
-import { carcassSprite, type FishArt, FishSprite, lookOf, paintFish, vary } from "./fishArt";
+import { carcassSprite, type FishArt, type FishSprite, lookOf, paintFish, school } from "./fishArt";
 import { BACK_PLANTS, FRONT_PLANTS, Plants } from "./plants";
-import { hash, seeded } from "./random";
+import { seeded } from "./random";
 import { dartStrength, Ripples } from "./ripples";
 import {
   Bubbles,
@@ -112,9 +112,7 @@ export class Scene {
     const arts: Record<string, FishArt> = {};
     for (const [name, fish] of Object.entries(tank.state.fish)) {
       const art = (arts[name] = paintFish(renderer, tank.species[name]!.radius, lookOf(name)));
-      const looks = seeded(hash(name));
-      this.swimmers[name] = fish.map(() => {
-        const sprite = new FishSprite(art, vary(looks), looks);
+      this.swimmers[name] = school(art, name, fish.length).map((sprite) => {
         const shadow = shadowSprite(shade);
         fishLayer.addChild(sprite.view);
         shadows.addChild(shadow);

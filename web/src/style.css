@@ -350,6 +350,67 @@ button {
   color: var(--muted);
 }
 
+.closeup {
+  margin-bottom: 0.8rem;
+}
+
+#closeup-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+#closeup-toggle:hover {
+  color: #d8e6ee;
+}
+
+.chevron {
+  width: 0.4rem;
+  height: 0.4rem;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: translateY(-0.1rem) rotate(45deg);
+  transition: transform var(--slide);
+}
+
+.closeup.folded .chevron {
+  transform: rotate(-45deg);
+}
+
+.closeup-fold {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows var(--slide);
+}
+
+.closeup.folded .closeup-fold {
+  grid-template-rows: 0fr;
+}
+
+.closeup-inner {
+  min-height: 0;
+  overflow: hidden;
+}
+
+#closeup {
+  position: relative;
+  margin-top: 0.45rem;
+  aspect-ratio: 16 / 6;
+  border-radius: 0.4rem;
+  overflow: hidden;
+  border: 1px solid var(--line);
+}
+
+#closeup canvas {
+  position: absolute;
+  inset: 0;
+}
+
 #brain {
   display: block;
   width: 100%;

@@ -83,7 +83,12 @@ export function lookOf(name: string): Look {
   return LOOKS[name] ?? FALLBACK;
 }
 
-export function paintFish(renderer: Renderer, radius: number, look: Look): FishArt {
+export function paintFish(
+  renderer: Renderer,
+  radius: number,
+  look: Look,
+  resolution = RESOLUTION,
+): FishArt {
   const half = radius * look.length;
   const tall = radius * look.height;
   const tail = half * 1.45;
@@ -190,7 +195,7 @@ export function paintFish(renderer: Renderer, radius: number, look: Look): FishA
   const texture = renderer.generateTexture({
     target: body,
     frame: new Rectangle(-tail, -reach, tail + head, reach * 2),
-    resolution: RESOLUTION,
+    resolution,
     antialias: true,
   });
   body.destroy();
@@ -209,6 +214,11 @@ export function vary(random: Random): Variation {
     size: between(random, 0.88, 1.12),
     tint: (channel() << 16) | (channel() << 8) | channel(),
   };
+}
+
+export function school(art: FishArt, name: string, count: number): FishSprite[] {
+  const looks = seeded(hash(name));
+  return Array.from({ length: count }, () => new FishSprite(art, vary(looks), looks));
 }
 
 export class FishSprite {

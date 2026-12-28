@@ -1,5 +1,6 @@
 import { Application } from "pixi.js";
 import { loadModel, populations } from "./model";
+import { Closeup } from "./render/closeup";
 import { Scene, type Target } from "./render/scene";
 import { ecosystemRules, species, worldConfig } from "./sim/config";
 import { EcosystemTank } from "./sim/ecosystemTank";
@@ -7,6 +8,7 @@ import { think } from "./sim/brain";
 import { FISH_BRAIN } from "./sim/fishBrain";
 import { isAlive } from "./sim/world";
 import { createControls } from "./ui/controls";
+import { element } from "./ui/dom";
 import { Inspector } from "./ui/inspector";
 
 const MAX_STEPS_PER_FRAME = 8;
@@ -49,6 +51,7 @@ async function start(): Promise<void> {
 
   let target: Target | null = null;
   let lost = false;
+  let closeup: Closeup | null = null;
   const choose = (picked: Target | null) => {
     target = picked;
     lost = false;
@@ -56,6 +59,10 @@ async function start(): Promise<void> {
     controls.mark(picked?.name ?? null);
     if (picked) inspector.show(`${picked.name} #${picked.index + 1}`);
     else inspector.hide();
+    if (picked && !closeup) {
+      closeup = new Closeup(element<HTMLElement>("#closeup"), tank, worldConfig);
+      void closeup.start();
+    }
   };
   const cycle = (name: string, step: number) => {
     const fish = tank.state.fish[name]!;
@@ -93,7 +100,8 @@ async function start(): Promise<void> {
       }
       pending = Math.min(pending, worldConfig.time_step);
     }
-    scene.update(pending / worldConfig.time_step, simulated, controls.paused ? 0 : seconds);
+    const blend = pending / worldConfig.time_step;
+    scene.update(blend, simulated, controls.paused ? 0 : seconds);
     if (target && !lost) {
       const one = tank.state.fish[target.name]![target.index]!;
       const inputs = tank.senses[target.name]?.[target.index];
@@ -101,6 +109,7 @@ async function start(): Promise<void> {
         lost = true;
         scene.select(null);
       }
+      if (!lost && closeup && inspector.closeupShown) closeup.render(target, blend, simulated);
       if (inputs) {
         const genome = tank.brainOf(target.name, target.index);
         const body = tank.species[target.name]!;
