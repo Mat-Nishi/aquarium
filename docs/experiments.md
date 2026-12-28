@@ -365,3 +365,52 @@ neighbours on average against at most 0.13 before.
 **Still open:** on the floor, catfish often point 45° to 90° down at full thrust
 and slide along it. The best catfish already survive every tank, so the extra
 energy this costs never lowers their score. See the [to-do list](todo.md).
+
+## Copying the champions with backpropagation
+
+**Question:** can a network trained by gradients learn what evolution found?
+
+**Method:** 20 tanks were filled with copies of the best generation-200 fish of
+each species, recording every living fish's 23 senses and 2 actions for 1,500
+steps. That gave about 70,000 to 79,000 moments per species. One student per
+species, with the same 23-12-2 shape and random starting weights, then learned to
+give the same actions. Backpropagation is written by hand in NumPy, and its
+gradients are checked against nudging each of the 314 weights.
+
+Two of the 20 tanks were held back to test the students. The first run held back
+random moments instead, but neighbouring moments are nearly identical, so that
+test was too easy.
+
+```sh
+aquarium imitate runs/ecosystem-v8 runs/imitation-v2 --epochs 150
+```
+
+Mean squared error on the held-back tanks:
+
+| Student | Epoch 1 | Epoch 30 | Epoch 150 |
+| --- | ---: | ---: | ---: |
+| Minnow | 0.162 | 0.027 | 0.00002 |
+| Barracuda | 0.058 | 0.004 | 0.0018 |
+| Catfish | 0.066 | 0.004 | 0.0021 |
+
+Each student then replaced its species in the tank, with teachers playing the other
+two. Averages over 8 sets of 100 new tanks, with the standard error of the
+difference in meals:
+
+| Species | Teacher | Student | Difference in meals |
+| --- | ---: | ---: | ---: |
+| Minnow, meals (time alive) | 0.89 (28.6%) | 0.92 (28.7%) | +0.02 ± 0.01 |
+| Barracuda, meals (time alive) | 2.19 (77.0%) | 2.21 (77.3%) | +0.03 ± 0.04 |
+| Catfish, meals (time alive) | 9.10 (82.4%) | 9.16 (82.6%) | +0.06 ± 0.04 |
+
+**Result:** the students play as well as their teachers. One set of 100 tanks is
+too few to compare them: a single set had the minnow student 0.10 meals behind.
+
+The minnow student recovered its teacher's weights. All 12 hidden neurons match one
+of the teacher's to within about 1%, in a different order and some with every sign
+flipped, which leaves the behaviour unchanged. The barracuda and catfish students
+behave like their teachers with different weights.
+
+The whole run took 38 seconds, but this is not a race against evolution: the
+students were shown the answers that evolution had to discover. Copying also cannot
+beat the teacher, which is why reinforcement learning comes next.

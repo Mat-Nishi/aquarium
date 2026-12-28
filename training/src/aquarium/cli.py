@@ -1,7 +1,11 @@
 import argparse
+import csv
 import json
 from concurrent.futures import ProcessPoolExecutor
+from dataclasses import asdict
 from pathlib import Path
+
+import numpy as np
 
 from aquarium.coevolution import CoevolutionRun, coevolve
 from aquarium.config import load_ecosystem_rules, load_species, load_world_config
@@ -9,6 +13,8 @@ from aquarium.ecosystem_evaluation import ecosystem_champions, run_counts, swap_
 from aquarium.evaluation import champions, compare, latest_checkpoint
 from aquarium.evolution import Trials
 from aquarium.export import export_ecosystem, export_model, is_ecosystem_run
+from aquarium.imitation import Course, Epoch, champion_teams, compare_students, imitate, record
+from aquarium.simulation import FISH_BRAIN
 from aquarium.training import Generation, Run, train
 
 
@@ -50,6 +56,20 @@ def main() -> None:
     ecosystem_parser.add_argument("--tanks", type=int, default=100)
     ecosystem_parser.add_argument("--seed", type=int, default=1_000_000)
 
+    imitate_parser = commands.add_parser(
+        "imitate", help="train a student per species to copy evolved champions by backpropagation"
+    )
+    imitate_parser.add_argument("folder", type=Path, help="coevolution run with the teachers")
+    imitate_parser.add_argument("destination", type=Path)
+    imitate_parser.add_argument("--generation", type=int, help="defaults to the latest checkpoint")
+    imitate_parser.add_argument("--tanks", type=int, default=20)
+    imitate_parser.add_argument("--steps", type=int, default=Trials().steps)
+    imitate_parser.add_argument("--epochs", type=int, default=Course.epochs)
+    imitate_parser.add_argument("--batch", type=int, default=Course.batch)
+    imitate_parser.add_argument("--learning-rate", type=float, default=Course.learning_rate)
+    imitate_parser.add_argument("--compare-tanks", type=int, default=100)
+    imitate_parser.add_argument("--seed", type=int, default=Course.seed)
+
     args = parser.parse_args()
     commands_by_name = {
         "train": run_training,
@@ -57,6 +77,7 @@ def main() -> None:
         "export": run_export,
         "coevolve": run_coevolution,
         "evaluate-ecosystem": run_ecosystem_evaluation,
+        "imitate": run_imitation,
     }
     commands_by_name[args.command](args)
 
@@ -150,3 +171,71 @@ def run_ecosystem_evaluation(args: argparse.Namespace) -> None:
             f"{label:<18}{cells}{report.neighbours:>12.2f}{report.fallen_food:>13.1f}"
             f"{report.minnow_depth:>14.0f}"
         )
+
+
+def run_imitation(args: argparse.Namespace) -> None:
+    if args.generation is None:
+        checkpoint = latest_checkpoint(args.folder)
+    else:
+        checkpoint = args.folder / f"generation_{args.generation:04d}.npz"
+    counts = run_counts(args.folder)
+    teachers = champion_teams(ecosystem_champions(checkpoint, counts), counts)
+    species, world, rules = load_species(), load_world_config(), load_ecosystem_rules()
+    course = Course(
+        epochs=args.epochs, batch=args.batch, learning_rate=args.learning_rate, seed=args.seed
+    )
+    args.destination.mkdir(parents=True, exist_ok=True)
+    (args.destination / "run.json").write_text(
+        json.dumps(
+            {
+                "teachers": str(checkpoint),
+                "counts": counts,
+                "tanks": args.tanks,
+                "steps": args.steps,
+                "course": asdict(course),
+            },
+            indent=2,
+        )
+        + "\n"
+    )
+
+    lessons = record(teachers, FISH_BRAIN, species, world, rules, args.tanks, args.steps, args.seed)
+    np.savez_compressed(
+        args.destination / "lessons.npz",
+        **{f"{name}_inputs": lesson.inputs for name, lesson in lessons.items()},
+        **{f"{name}_targets": lesson.targets for name, lesson in lessons.items()},
+        **{f"{name}_tanks": lesson.tanks for name, lesson in lessons.items()},
+    )
+    print(
+        f"recorded {checkpoint.name}: "
+        + ", ".join(f"{len(lesson.inputs):,} {name} moments" for name, lesson in lessons.items()),
+        flush=True,
+    )
+
+    students = {}
+    rows = []
+    for name, lesson in lessons.items():
+
+        def report(epoch: Epoch, name: str = name) -> None:
+            rows.append({"species": name, **asdict(epoch)})
+            print(
+                f"{name:<10} epoch {epoch.number:>3}  training error {epoch.training_error:.5f}  "
+                f"held-out error {epoch.held_out_error:.5f}",
+                flush=True,
+            )
+
+        students[name], _ = imitate(lesson, FISH_BRAIN, course, report)
+    np.savez(args.destination / "students.npz", **students)
+    with (args.destination / "history.csv").open("w", newline="") as file:
+        writer = csv.DictWriter(file, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+
+    reports = compare_students(
+        teachers, students, species, world, rules, args.compare_tanks, args.steps, args.seed + 1
+    )
+    names = list(counts)
+    print(f"\n{'line-up':<18}" + "".join(f"{name + ' meals':>17}" for name in names))
+    for label, result in reports.items():
+        cells = "".join(f"{result.meals[n]:>9.2f} ({result.survival[n]:>4.0%})" for n in names)
+        print(f"{label:<18}{cells}")

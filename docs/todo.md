@@ -59,9 +59,10 @@ or come from a burst-and-glide tail stroke.
 
 ### Backpropagation
 
-Train brains with backpropagation as well as evolution: first written by hand,
-then with PyTorch using reinforcement learning (REINFORCE, then PPO), and compare
-the results with evolution.
+Hand-written backpropagation can already copy the evolved champions (see the
+[experiments](experiments.md)). Next, train brains without a teacher, in PyTorch
+with reinforcement learning (REINFORCE, then PPO), and compare the results with
+evolution.
 
 ## Viewer
 
